@@ -184,13 +184,11 @@ public class View implements IView, Runnable {
         }
     }
 
-    @Override
     public int renderFps() {
         return this.renderFps;
     }
 
-    // --- Swing thread calls this (slider)
-    @Override
+    // --- main and the Swing thread (slider) call this
     public void setRenderFps(int fps) {
         if (fps <= 0) {
             throw new IllegalArgumentException("Render fps must be positive: " + fps);
@@ -212,14 +210,13 @@ public class View implements IView, Runnable {
     // Internals
     // ------------------------------------------------------------------
 
-    // --- Swing thread calls this; sliders need the presenter's limits
+    // --- Swing thread calls this; fps sliders act on the view, the walk slider goes to the model
     private ControlPanel buildControls(IPresenter current) {
         ControlPanel controls = new ControlPanel();
         int min = current.minFps();
         int max = current.maxFps();
 
-        controls.addSlider("Render", min, max, this.renderFps, "fps",
-                fps -> current.setRenderSpeed(fps));
+        controls.addSlider("Render", min, max, this.renderFps, "fps", this::setRenderFps);
 
         EntityRenderable player = requireRenderable(current.playerEntityId());
         controls.addSlider("Player anim", min, max, player.fps(), "fps", player::setFps);

@@ -70,11 +70,6 @@ public class Presenter implements IPresenter, IModelListener {
     // Drawing
     // ------------------------------------------------------------------
 
-    @Override
-    public int entityCount() {
-        return this.model.entityCount();
-    }
-
     // --- render thread calls this once per frame
     @Override
     public List<EntityStateDTO> entityStates() {
@@ -99,12 +94,7 @@ public class Presenter implements IPresenter, IModelListener {
     // Speeds
     // ------------------------------------------------------------------
 
-    // --- Swing thread calls these (sliders); values are clamped to the limits
-    @Override
-    public void setRenderSpeed(int fps) {
-        this.view.setRenderFps(clamp(fps, this.minFps, this.maxFps));
-    }
-
+    // --- Swing thread calls these (slider); values are clamped to the limits
     @Override
     public int playerMoveSpeed() {
         return this.model.playerMoveSpeed();

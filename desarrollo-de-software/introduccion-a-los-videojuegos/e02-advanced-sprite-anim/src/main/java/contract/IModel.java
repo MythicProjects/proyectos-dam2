@@ -12,19 +12,14 @@ public interface IModel {
     void start();
 
     // ------------------------------------------------------------------
-    // Scene
+    // Scene (read once, at start-up)
     // ------------------------------------------------------------------
 
     int[][] tileLayout();
 
     // ------------------------------------------------------------------
-    // Entities (read-only, by index)
+    // Entities: entityId is assigned by the model; assetId is only stored
     // ------------------------------------------------------------------
-
-    int entityCount();
-    int x(int index);
-    int y(int index);
-    String name(int index);
 
     int[] entityIds();
     String assetId(int entityId);

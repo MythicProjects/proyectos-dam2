@@ -14,12 +14,11 @@ public interface IPresenter {
     // Drawing
     // ------------------------------------------------------------------
 
-    int entityCount();
     List<EntityStateDTO> entityStates();
     int playerEntityId();
 
     // ------------------------------------------------------------------
-    // Speed limits
+    // Limits
     // ------------------------------------------------------------------
 
     int minFps();
@@ -28,17 +27,11 @@ public interface IPresenter {
     int maxMoveSpeed();
 
     // ------------------------------------------------------------------
-    // Speeds
+    // Player
     // ------------------------------------------------------------------
 
-    void setRenderSpeed(int fps);
     int playerMoveSpeed();
     void setPlayerMoveSpeed(int pixelsPerSecond);
-
-    // ------------------------------------------------------------------
-    // Player input
-    // ------------------------------------------------------------------
-
     void movePlayer(Direction direction);
     void stopPlayer();
 }

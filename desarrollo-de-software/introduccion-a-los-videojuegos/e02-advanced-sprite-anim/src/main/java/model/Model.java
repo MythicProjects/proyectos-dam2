@@ -89,15 +89,6 @@ public class Model implements IModel {
     // ------------------------------------------------------------------
 
     @Override
-    public int entityCount() {
-        return this.entities.size();
-    }
-
-    @Override public int x(int index) { return (int) this.entities.get(index).snapshot().x(); }
-    @Override public int y(int index) { return (int) this.entities.get(index).snapshot().y(); }
-    @Override public String name(int index) { return this.entities.get(index).assetId(); }
-
-    @Override
     public int[] entityIds() {
         int[] ids = new int[this.entities.size()];
         for (int i = 0; i < ids.length; i++) {

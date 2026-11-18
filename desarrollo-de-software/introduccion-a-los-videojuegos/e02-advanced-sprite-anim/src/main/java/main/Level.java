@@ -8,7 +8,7 @@ final class Level {
     private static final int TILE = Model.TILE_SIZE;
 
     private static final double PLAYER_SPEED = 48;   // px/s: 3 tiles
-    private static final double NPC_SPEED = 0;
+    private static final double NPC_SPEED = 24;      // px/s: half the player
 
     private static final int[][] LAYOUT = {
         {  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1 },

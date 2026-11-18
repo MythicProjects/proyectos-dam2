@@ -2,6 +2,7 @@ package model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import contract.Direction;
@@ -17,6 +18,7 @@ public class Model implements IModel {
 
     private int nextEntityId;
     private volatile Entity player;
+    private volatile KeyboardDirectionController playerControl;
     private volatile TileMap map;
     private volatile IModelListener listener;
 
@@ -44,15 +46,18 @@ public class Model implements IModel {
         if (this.player != null) {
             throw new IllegalStateException("There is already a player");
         }
-        Entity entity = createEntity(assetId, x, y, EntityState.IDLE, speed, this::playerBlocked);
+        KeyboardDirectionController control = new KeyboardDirectionController(Direction.DOWN);
+        Entity entity = createEntity(assetId, x, y, control, speed, this::playerBlocked);
+        this.playerControl = control;
         this.player = entity;
         this.entities.add(0, entity);
         return entity.id();
     }
 
-    // --- NPCs walk in place; bumping does nothing yet
+    // --- NPCs pick their own direction; their bumps make no sound
     public int addNpc(String assetId, double x, double y, double speed) {
-        Entity entity = createEntity(assetId, x, y, EntityState.WALK, speed, () -> {});
+        DirectionController control = new RandomDirectionController(new Random(), Direction.DOWN);
+        Entity entity = createEntity(assetId, x, y, control, speed, () -> {});
         this.entities.add(entity);
         return entity.id();
     }
@@ -120,17 +125,16 @@ public class Model implements IModel {
     @Override public int playerMoveSpeed() { return (int) requirePlayer().speed(); }
     @Override public void setPlayerMoveSpeed(int speed) { requirePlayer().setSpeed(speed); }
 
-    @Override public void movePlayer(Direction direction) { requirePlayer().walk(direction); }
-    @Override public void stopPlayer() { requirePlayer().stop(); }
+    @Override public void movePlayer(Direction direction) { requirePlayerControl().move(direction); }
+    @Override public void stopPlayer() { requirePlayerControl().stop(); }
 
     // ------------------------------------------------------------------
     // Internals
     // ------------------------------------------------------------------
 
-    private Entity createEntity(String assetId, double x, double y, EntityState state,
-                                double speed, Runnable onBlocked) {
-        return new Entity(this.nextEntityId++, assetId, x, y, Direction.DOWN, state,
-                this::isFree, speed, onBlocked);
+    private Entity createEntity(String assetId, double x, double y, DirectionController control,
+                                double speed, Runnable onBump) {
+        return new Entity(this.nextEntityId++, assetId, x, y, control, this::isFree, speed, onBump);
     }
 
     private TileMap requireMap() {
@@ -148,6 +152,14 @@ public class Model implements IModel {
             }
         }
         throw new IllegalArgumentException("Unknown entity id: " + entityId);
+    }
+
+    private KeyboardDirectionController requirePlayerControl() {
+        KeyboardDirectionController current = this.playerControl;
+        if (current == null) {
+            throw new IllegalStateException("No player: call addPlayer() in main");
+        }
+        return current;
     }
 
     private Entity requirePlayer() {

@@ -16,13 +16,13 @@ final class Entity implements Runnable {
     private final int id;
     private final String assetId;
     private final Walkable terrain;
-    private final Runnable onBlocked;
+    private final DirectionController controller;
+    private final Runnable onBump;
 
     private volatile Direction facing;
     private volatile EntityState state;
     private volatile double px;
     private volatile double py;
-    private volatile boolean moving;
     private volatile double speed;
 
     private boolean wasBlocked;
@@ -31,8 +31,9 @@ final class Entity implements Runnable {
     // Construction
     // ------------------------------------------------------------------
 
-    Entity(int id, String assetId, double x, double y, Direction facing, EntityState state,
-           Walkable terrain, double speed, Runnable onBlocked) {
+    // --- onBump runs once per bump; the controller hears about every blocked tick
+    Entity(int id, String assetId, double x, double y, DirectionController controller,
+           Walkable terrain, double speed, Runnable onBump) {
         if (assetId == null || assetId.isBlank()) {
             throw new IllegalArgumentException("Entity " + id + " needs an assetId");
         }
@@ -43,11 +44,12 @@ final class Entity implements Runnable {
         this.assetId = assetId;
         this.px = x;
         this.py = y;
-        this.facing = facing;
-        this.state = state;
+        this.controller = controller;
+        this.facing = controller.direction();
+        this.state = controller.walking() ? EntityState.WALK : EntityState.IDLE;
         this.terrain = terrain;
         this.speed = speed;
-        this.onBlocked = onBlocked;
+        this.onBump = onBump;
     }
 
     // ------------------------------------------------------------------
@@ -60,7 +62,7 @@ final class Entity implements Runnable {
         thread.start();
     }
 
-    // --- movement thread runs this loop: moves by elapsed time
+    // --- movement thread runs this loop: the controller decides, the entity moves by elapsed time
     @Override
     public void run() {
         long previous = System.nanoTime();
@@ -70,7 +72,12 @@ final class Entity implements Runnable {
             double elapsedSeconds = (now - previous) / 1_000_000_000.0;
             previous = now;
 
-            if (this.moving) {
+            this.controller.update(elapsedSeconds);
+            this.facing = this.controller.direction();
+            boolean walking = this.controller.walking();
+            this.state = walking ? EntityState.WALK : EntityState.IDLE;
+
+            if (walking) {
                 step(elapsedSeconds);
             } else {
                 this.wasBlocked = false;
@@ -102,18 +109,7 @@ final class Entity implements Runnable {
     // Commands
     // ------------------------------------------------------------------
 
-    // --- Swing thread calls these (keys and sliders)
-    void walk(Direction direction) {
-        this.facing = direction;
-        this.state = EntityState.WALK;
-        this.moving = true;
-    }
-
-    void stop() {
-        this.moving = false;
-        this.state = EntityState.IDLE;
-    }
-
+    // --- Swing thread calls this (slider)
     void setSpeed(double speed) {
         if (speed < 0) {
             throw new IllegalArgumentException("Speed cannot be negative: " + speed);
@@ -153,8 +149,11 @@ final class Entity implements Runnable {
             }
         }
 
-        if (blocked && !this.wasBlocked) {
-            this.onBlocked.run();
+        if (blocked) {
+            this.controller.onBlocked();
+            if (!this.wasBlocked) {
+                this.onBump.run();
+            }
         }
         this.wasBlocked = blocked;
     }

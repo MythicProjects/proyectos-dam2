@@ -11,6 +11,8 @@ import javax.sound.sampled.UnsupportedAudioFileException;
 
 final class AudioPlayer {
     private static final float MUSIC_VOLUME_DB = 8f;
+    private static final String BUMP_RESOURCE = "/audio/bump.wav";
+    private static final String MUSIC_RESOURCE = "/audio/dp-league.wav";
 
     private final Clip bump;
     private final Clip music;
@@ -20,8 +22,8 @@ final class AudioPlayer {
     // ------------------------------------------------------------------
 
     AudioPlayer() {
-        this.bump = load("/audio/bump.wav");
-        this.music = load("/audio/dp-league.wav");
+        this.bump = load(BUMP_RESOURCE, true);
+        this.music = load(MUSIC_RESOURCE, false);
         setVolume(this.music, MUSIC_VOLUME_DB);
     }
 
@@ -51,11 +53,15 @@ final class AudioPlayer {
     // Internals
     // ------------------------------------------------------------------
 
-    // --- returns null if there is no sound device
-    private static Clip load(String resource) {
+    // --- returns null if there is no sound device, or if an optional sound is missing
+    private static Clip load(String resource, boolean required) {
         URL url = AudioPlayer.class.getResource(resource);
-        if (url == null) {
+        if (url == null && required) {
             throw new IllegalArgumentException("Sound not found: " + resource);
+        }
+        if (url == null) {
+            System.err.println("Optional sound not found, playing without it: " + resource);
+            return null;
         }
         try {
             Clip clip = AudioSystem.getClip();

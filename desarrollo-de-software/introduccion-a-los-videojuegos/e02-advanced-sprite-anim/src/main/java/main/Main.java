@@ -39,11 +39,16 @@ public class Main {
             { 22, 23, 23,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2, 23, 23, 22 },
             { 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22 },
         };
-        model.setTileMap("/tiles/tileset.png", 8, 6, layout);
+        model.setTileMap(layout);
         model.setSolidTiles(
             1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 28, 29, 40);
 
-        model.addPlayer("gold", 19 * 16, 10 * 16, 8);
+        // --- 2. View: loads the sprites; animation fps belong to it
+        View view = new View();
+        view.setRenderFps(60);
+
+        int playerId = model.addPlayer("gold", 19 * 16, 10 * 16);
+        view.setAnimationFps(playerId, 8);
 
         int[][] npcTiles = {
             { 5, 7 }, { 27, 13 }, { 12, 7 }, { 21, 7 }, { 8, 8 },
@@ -53,13 +58,9 @@ public class Main {
         String[] npcSprites = { "npc1", "npc2", "npc3", "npc4", "npc5", "npc6", "npc1", "npc2", "npc3" };
         int[] npcFps = { 3, 5, 6, 7, 9, 10, 11, 12, 14 };
         for (int i = 0; i < npcTiles.length; i++) {
-            model.addNpc(npcSprites[i], npcTiles[i][0] * 16, npcTiles[i][1] * 16, npcFps[i]);
+            int npcId = model.addNpc(npcSprites[i], npcTiles[i][0] * 16, npcTiles[i][1] * 16);
+            view.setAnimationFps(npcId, npcFps[i]);
         }
-
-        // --- 2. View
-        View view = new View();
-
-        view.setRenderFps(60);
 
         // --- 3. Presenter: connects itself to model and view
         Presenter presenter = new Presenter(model, view);

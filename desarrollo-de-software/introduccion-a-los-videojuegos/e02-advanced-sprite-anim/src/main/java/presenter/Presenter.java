@@ -1,10 +1,7 @@
 package presenter;
 
-import java.awt.image.BufferedImage;
-import java.util.ArrayList;
 import java.util.List;
 
-import contract.AnimationView;
 import contract.Direction;
 import contract.EntityStateDTO;
 import contract.IModel;
@@ -74,27 +71,6 @@ public class Presenter implements IPresenter, IModelListener {
     // ------------------------------------------------------------------
 
     @Override
-    public BufferedImage background() {
-        return this.model.background();
-    }
-
-    // --- render thread calls this once per frame
-    @Override
-    public List<AnimationView> animationViews() {
-        int count = this.model.entityCount();
-        List<AnimationView> views = new ArrayList<>(count);
-        for (int i = 0; i < count; i++) {
-            views.add(new AnimationView(
-                    this.model.frame(i),
-                    this.model.x(i),
-                    this.model.y(i),
-                    this.model.name(i),
-                    this.model.fps(i)));
-        }
-        return List.copyOf(views);
-    }
-
-    @Override
     public int entityCount() {
         return this.model.entityCount();
     }
@@ -127,16 +103,6 @@ public class Presenter implements IPresenter, IModelListener {
     @Override
     public void setRenderSpeed(int fps) {
         this.view.setRenderFps(clamp(fps, this.minFps, this.maxFps));
-    }
-
-    @Override
-    public int playerSpeed() {
-        return this.model.playerFps();
-    }
-
-    @Override
-    public void setPlayerSpeed(int fps) {
-        this.model.setPlayerFps(clamp(fps, this.minFps, this.maxFps));
     }
 
     @Override

@@ -1,59 +1,52 @@
 package model;
 
-import java.awt.image.BufferedImage;
-import java.util.EnumMap;
-import java.util.Map;
-
 import contract.Direction;
 import contract.EntityStateDTO;
 
-final class Entity implements Runnable{
+final class Entity implements Runnable {
     private static final long TICK_MS = 5;
+
+    // --- collision box: the feet of a 16x16 sprite
+    private static final int SPRITE_SIZE = 16;
     private static final int FEET_INSET_X = 3;
     private static final int FEET_TOP = 8;
+    private static final int FEET_WIDTH = SPRITE_SIZE - 2 * FEET_INSET_X;
+    private static final int FEET_HEIGHT = SPRITE_SIZE - FEET_TOP;
 
     private final int id;
     private final String assetId;
-    private final String name;
-
-    private final Map<Direction, SpriteAnimation> idle;
-    private final Map<Direction, SpriteAnimation> walk;
+    private final Walkable terrain;
+    private final Runnable onBlocked;
 
     private volatile Direction facing;
     private volatile EntityState state;
-    private final Walkable terrain;
-
     private volatile double px;
     private volatile double py;
     private volatile boolean moving;
     private volatile double speed;
 
-    private final Runnable onBlocked;
     private boolean wasBlocked;
 
     // ------------------------------------------------------------------
     // Construction
     // ------------------------------------------------------------------
 
-    Entity(int id, String assetId, String name,
-        Map<Direction, SpriteAnimation> idle,
-        Map<Direction, SpriteAnimation> walk,
-        int x, int y, Direction facing, EntityState state,
-        Walkable terrain, double speed, Runnable onBlocked ) {
-        requireAllDirections(name, "idle", idle);
-        requireAllDirections(name, "walk", walk);
+    Entity(int id, String assetId, double x, double y, Direction facing, EntityState state,
+           Walkable terrain, double speed, Runnable onBlocked) {
+        if (assetId == null || assetId.isBlank()) {
+            throw new IllegalArgumentException("Entity " + id + " needs an assetId");
+        }
+        if (speed < 0) {
+            throw new IllegalArgumentException("Speed cannot be negative: " + speed);
+        }
         this.id = id;
         this.assetId = assetId;
-        this.name = name;
-        this.idle = new EnumMap<>(idle);
-        this.walk = new EnumMap<>(walk);
         this.px = x;
         this.py = y;
         this.facing = facing;
         this.state = state;
         this.terrain = terrain;
         this.speed = speed;
-
         this.onBlocked = onBlocked;
     }
 
@@ -61,39 +54,31 @@ final class Entity implements Runnable{
     // Lifecycle
     // ------------------------------------------------------------------
 
-    void start(){
-        Thread thread = new Thread(this, "Entity " + this.name);
+    void start() {
+        Thread thread = new Thread(this, "Movement " + this.id + " " + this.assetId);
         thread.setDaemon(true);
         thread.start();
     }
 
-    // --- entity thread runs this loop: advances the animation and moves
+    // --- movement thread runs this loop: moves by elapsed time
     @Override
-    public void run(){
-        SpriteAnimation playing = current();
+    public void run() {
         long previous = System.nanoTime();
 
         while (!Thread.currentThread().isInterrupted()) {
             long now = System.nanoTime();
-            double elapsedSecond = (now - previous) / 1_000_000_000.0;
+            double elapsedSeconds = (now - previous) / 1_000_000_000.0;
             previous = now;
 
-            SpriteAnimation next = current();
-            if (next != playing) {
-                next.reset();
-                playing = next;
-            }
-            playing.advance(elapsedSecond);
-
             if (this.moving) {
-                step(elapsedSecond);
+                step(elapsedSeconds);
             } else {
                 this.wasBlocked = false;
             }
 
-            try{
+            try {
                 Thread.sleep(TICK_MS);
-            } catch (InterruptedException e){
+            } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
             }
@@ -104,24 +89,13 @@ final class Entity implements Runnable{
     // Queries
     // ------------------------------------------------------------------
 
-    // --- render thread calls these through the model
     int id() { return this.id; }
     String assetId() { return this.assetId; }
-    String name() { return this.name; }
-    int x() { return (int) this.px; }
-    int y() { return (int) this.py; }
     double speed() { return this.speed; }
 
-    BufferedImage currentFrame(){
-        return current().currentFrame();
-    }
-
+    // --- render thread calls this through the model
     EntityStateDTO snapshot() {
         return new EntityStateDTO(this.id, this.px, this.py, this.facing, this.state == EntityState.WALK);
-    }
-
-    int fps(){
-        return this.walk.get(Direction.DOWN).fps();
     }
 
     // ------------------------------------------------------------------
@@ -129,7 +103,7 @@ final class Entity implements Runnable{
     // ------------------------------------------------------------------
 
     // --- Swing thread calls these (keys and sliders)
-    void walk(Direction direction){
+    void walk(Direction direction) {
         this.facing = direction;
         this.state = EntityState.WALK;
         this.moving = true;
@@ -140,32 +114,18 @@ final class Entity implements Runnable{
         this.state = EntityState.IDLE;
     }
 
-    void setSpeed(double speed) { this.speed = speed; }
-
-    void setFps(int fps){
-        for (SpriteAnimation animation : this.walk.values()){
-            animation.setFps(fps);
+    void setSpeed(double speed) {
+        if (speed < 0) {
+            throw new IllegalArgumentException("Speed cannot be negative: " + speed);
         }
-    }
-
-    void setFacing(Direction facing) { this.facing = facing; }
-    void setState(EntityState state) { this.state = state; }
-
-    void moveTo(int x, int y) {
-        this.px = x;
-        this.py = y;
+        this.speed = speed;
     }
 
     // ------------------------------------------------------------------
     // Internals
     // ------------------------------------------------------------------
 
-    private SpriteAnimation current(){
-        Map<Direction, SpriteAnimation> set = (this.state == EntityState.WALK) ? this.walk : this.idle;
-        return set.get(this.facing);
-    }
-
-    // --- entity thread calls this: moves each axis only if the feet fit
+    // --- movement thread calls this: moves each axis only if the feet fit
     private void step(double elapsedSeconds) {
         double distance = this.speed * elapsedSeconds;
         double dx = 0;
@@ -177,20 +137,16 @@ final class Entity implements Runnable{
             case RIGHT -> dx = distance;
         }
 
-        BufferedImage frame = currentFrame();
-        int feetWidth = frame.getWidth() - 2 * FEET_INSET_X;
-        int feetHeight = frame.getHeight() - FEET_TOP;
-
         boolean blocked = false;
         if (dx != 0) {
-            if (this.terrain.isFree(this.px + dx + FEET_INSET_X, this.py + FEET_TOP, feetWidth, feetHeight)) {
+            if (this.terrain.isFree(this.px + dx + FEET_INSET_X, this.py + FEET_TOP, FEET_WIDTH, FEET_HEIGHT)) {
                 this.px += dx;
             } else {
                 blocked = true;
             }
         }
         if (dy != 0) {
-            if (this.terrain.isFree(this.px + FEET_INSET_X, this.py + dy + FEET_TOP, feetWidth, feetHeight)) {
+            if (this.terrain.isFree(this.px + FEET_INSET_X, this.py + dy + FEET_TOP, FEET_WIDTH, FEET_HEIGHT)) {
                 this.py += dy;
             } else {
                 blocked = true;
@@ -201,13 +157,5 @@ final class Entity implements Runnable{
             this.onBlocked.run();
         }
         this.wasBlocked = blocked;
-    }
-
-    private static void requireAllDirections(String name, String kind, Map<Direction, SpriteAnimation> map) {
-        for (Direction direction : Direction.values()){
-            if (!map.containsKey(direction)){
-                throw new IllegalArgumentException(name + " has no " + kind + " animation for " + direction);
-            }
-        }
     }
 }

@@ -1,11 +1,7 @@
 package model;
 
-import java.awt.Graphics2D;
-import java.awt.image.BufferedImage;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import contract.Direction;
@@ -15,14 +11,15 @@ import contract.IModelListener;
 
 public class Model implements IModel {
 
+    public static final int TILE_SIZE = 16;
+
     private static final double DEFAULT_PLAYER_SPEED = 48;   // px/s: 3 tiles
 
-    private final SpritePool pool = new SpritePool();
     private final List<Entity> entities = new CopyOnWriteArrayList<>();
 
     private int nextEntityId;
-    private Entity player;
-    private TileMap map;
+    private volatile Entity player;
+    private volatile TileMap map;
     private volatile IModelListener listener;
 
     // ------------------------------------------------------------------
@@ -36,30 +33,30 @@ public class Model implements IModel {
     // ------------------------------------------------------------------
 
     // --- only main calls these, before start()
-    public void setTileMap(String resource, int sheetColumns, int sheetRows, int[][] layout) {
-        this.map = new TileMap(resource, sheetColumns, sheetRows, layout);
+    public void setTileMap(int[][] layout) {
+        this.map = new TileMap(layout, TILE_SIZE);
     }
 
     public void setSolidTiles(int... tiles) {
-        if (this.map == null) {
-            throw new IllegalStateException("Call setTileMap() before setSolidTiles()");
-        }
-        this.map.setSolidTiles(tiles);
+        requireMap().setSolidTiles(tiles);
     }
 
-    public void addPlayer(String sprite, int x, int y, int fps) {
+    // --- returns the entity id the model assigned
+    public int addPlayer(String assetId, double x, double y) {
         if (this.player != null) {
             throw new IllegalStateException("There is already a player");
         }
-        this.player = createEntity("Player", sprite, x, y, fps,
-                EntityState.IDLE, DEFAULT_PLAYER_SPEED, this::playerBlocked);
-        this.entities.add(0, this.player);
+        Entity entity = createEntity(assetId, x, y, EntityState.IDLE, DEFAULT_PLAYER_SPEED, this::playerBlocked);
+        this.player = entity;
+        this.entities.add(0, entity);
+        return entity.id();
     }
 
     // --- NPCs walk in place; bumping does nothing yet
-    public void addNpc(String sprite, int x, int y, int fps) {
-        this.entities.add(createEntity(sprite + " #" + this.entities.size(), sprite, x, y, fps,
-                EntityState.WALK, 0, () -> {}));
+    public int addNpc(String assetId, double x, double y) {
+        Entity entity = createEntity(assetId, x, y, EntityState.WALK, 0, () -> {});
+        this.entities.add(entity);
+        return entity.id();
     }
 
     // ------------------------------------------------------------------
@@ -83,40 +80,22 @@ public class Model implements IModel {
     // ------------------------------------------------------------------
 
     @Override
-    public BufferedImage background() {
-        if (this.map == null) {
-            throw new IllegalStateException("No tile map: call setTileMap() in main");
-        }
-        return copyOf(this.map.background());
-    }
-
-    @Override
     public int[][] tileLayout() {
-        if (this.map == null) {
-            throw new IllegalStateException("No tile map: call setTileMap() in main");
-        }
-        return this.map.layout();
+        return requireMap().layout();
     }
 
     // ------------------------------------------------------------------
     // Entities
     // ------------------------------------------------------------------
 
-    // --- render thread calls these
     @Override
     public int entityCount() {
         return this.entities.size();
     }
 
-    @Override
-    public BufferedImage frame(int index) {
-        return copyOf(this.entities.get(index).currentFrame());
-    }
-
-    @Override public int x(int index) { return this.entities.get(index).x(); }
-    @Override public int y(int index) { return this.entities.get(index).y(); }
-    @Override public String name(int index) { return this.entities.get(index).name(); }
-    @Override public int fps(int index) { return this.entities.get(index).fps(); }
+    @Override public int x(int index) { return (int) this.entities.get(index).snapshot().x(); }
+    @Override public int y(int index) { return (int) this.entities.get(index).snapshot().y(); }
+    @Override public String name(int index) { return this.entities.get(index).assetId(); }
 
     @Override
     public int[] entityIds() {
@@ -146,11 +125,9 @@ public class Model implements IModel {
     // Player
     // ------------------------------------------------------------------
 
-    // --- Swing thread calls these (keys and sliders)
     @Override public int playerEntityId() { return requirePlayer().id(); }
-    @Override public int playerFps() { return requirePlayer().fps(); }
-    @Override public void setPlayerFps(int fps) { requirePlayer().setFps(fps); }
 
+    // --- Swing thread calls these (keys and sliders)
     @Override public int playerMoveSpeed() { return (int) requirePlayer().speed(); }
     @Override public void setPlayerMoveSpeed(int speed) { requirePlayer().setSpeed(speed); }
 
@@ -161,18 +138,18 @@ public class Model implements IModel {
     // Internals
     // ------------------------------------------------------------------
 
-    private Entity createEntity(String name, String sprite, int x, int y, int fps,
-                                EntityState state, double speed, Runnable onBlocked) {
-        this.pool.loadEntity(sprite);
-        Map<Direction, SpriteAnimation> idle = new EnumMap<>(Direction.class);
-        Map<Direction, SpriteAnimation> walk = new EnumMap<>(Direction.class);
-        for (Direction direction : Direction.values()) {
-            String dir = direction.name().toLowerCase();
-            idle.put(direction, new SpriteAnimation(this.pool.get(sprite + "/idle-" + dir), 0));
-            walk.put(direction, new SpriteAnimation(this.pool.get(sprite + "/walk-" + dir), fps));
-        }
-        return new Entity(this.nextEntityId++, sprite, name, idle, walk, x, y, Direction.DOWN, state,
+    private Entity createEntity(String assetId, double x, double y, EntityState state,
+                                double speed, Runnable onBlocked) {
+        return new Entity(this.nextEntityId++, assetId, x, y, Direction.DOWN, state,
                 this::isFree, speed, onBlocked);
+    }
+
+    private TileMap requireMap() {
+        TileMap current = this.map;
+        if (current == null) {
+            throw new IllegalStateException("No tile map: call setTileMap() in main");
+        }
+        return current;
     }
 
     private Entity requireEntity(int entityId) {
@@ -185,15 +162,17 @@ public class Model implements IModel {
     }
 
     private Entity requirePlayer() {
-        if (this.player == null) {
+        Entity current = this.player;
+        if (current == null) {
             throw new IllegalStateException("No player: call addPlayer() in main");
         }
-        return this.player;
+        return current;
     }
 
-    // --- entity threads call this; reads the map at call time
+    // --- movement threads call this; reads the map at call time
     private boolean isFree(double x, double y, int width, int height) {
-        return this.map == null || this.map.isFree(x, y, width, height);
+        TileMap current = this.map;
+        return current == null || current.isFree(x, y, width, height);
     }
 
     // --- player thread calls this, once per bump
@@ -202,17 +181,5 @@ public class Model implements IModel {
         if (current != null) {
             current.onPlayerBlocked();
         }
-    }
-
-    private static BufferedImage copyOf(BufferedImage source) {
-        BufferedImage copy = new BufferedImage(
-                source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = copy.createGraphics();
-        try {
-            g.drawImage(source, 0, 0, null);
-        } finally {
-            g.dispose();
-        }
-        return copy;
     }
 }

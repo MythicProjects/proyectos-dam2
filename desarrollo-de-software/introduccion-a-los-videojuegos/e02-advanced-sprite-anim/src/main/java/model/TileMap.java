@@ -1,24 +1,20 @@
 package model;
 
-import java.awt.Graphics2D;
-import java.awt.image.BufferedImage;
-
-final class TileMap implements Walkable{
+final class TileMap implements Walkable {
     private final int[][] layout;
-    private boolean[][] solid;
     private final int tileSize;
-    private final BufferedImage background;
+    private volatile boolean[][] solid;
 
     // ------------------------------------------------------------------
     // Construction
     // ------------------------------------------------------------------
 
-    TileMap(String resource, int sheetColumns, int sheetRows, int[][] layout){
-        BufferedImage[] tiles =
-            new SpriteSheet(resource, sheetColumns, sheetRows, sheetColumns * sheetRows).frames();
-        this.tileSize = tiles[0].getWidth();
-        this.layout = validateCopy(layout, tiles.length);
-        this.background = render(tiles);
+    TileMap(int[][] layout, int tileSize) {
+        if (tileSize <= 0) {
+            throw new IllegalArgumentException("Tile size must be positive: " + tileSize);
+        }
+        this.tileSize = tileSize;
+        this.layout = validateCopy(layout);
     }
 
     // ------------------------------------------------------------------
@@ -36,8 +32,6 @@ final class TileMap implements Walkable{
         }
         return copy;
     }
-
-    BufferedImage background(){ return this.background; }
 
     // ------------------------------------------------------------------
     // Collisions
@@ -75,13 +69,14 @@ final class TileMap implements Walkable{
         this.solid = grid;
     }
 
-    // --- entity threads call this; false outside the map or on any solid cell
+    // --- movement threads call this; false outside the map or on any solid cell
     @Override
     public boolean isFree(double x, double y, int width, int height) {
         if (x < 0 || y < 0 || x + width > columns() * this.tileSize || y + height > rows() * this.tileSize) {
             return false;
         }
-        if (this.solid == null) {
+        boolean[][] grid = this.solid;
+        if (grid == null) {
             return true;
         }
         int firstColumn = (int) (x / this.tileSize);
@@ -91,7 +86,7 @@ final class TileMap implements Walkable{
 
         for (int row = firstRow; row <= lastRow; row++) {
             for (int column = firstColumn; column <= lastColumn; column++) {
-                if (this.solid[row][column]) {
+                if (grid[row][column]) {
                     return false;
                 }
             }
@@ -103,27 +98,8 @@ final class TileMap implements Walkable{
     // Internals
     // ------------------------------------------------------------------
 
-    private BufferedImage render(BufferedImage[] tiles){
-        BufferedImage image = new BufferedImage(
-           columns() * this.tileSize, rows() * this.tileSize, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = image.createGraphics();
-
-        try {
-            for (int row = 0; row < rows(); row++) {
-                for (int column = 0; column < columns(); column++) {
-                    g.drawImage(tiles[this.layout[row][column]],
-                        column * this.tileSize, row * this.tileSize, null
-                    );
-                }
-            }
-        } finally {
-            g.dispose();
-        }
-        return image;
-    }
-
-    private static int[][] validateCopy(int[][] layout, int tileCount){
-        if (layout == null || layout.length == 0 || layout[0].length == 0){
+    private static int[][] validateCopy(int[][] layout) {
+        if (layout == null || layout.length == 0 || layout[0].length == 0) {
             throw new IllegalArgumentException("Layout must have at least one row and one column");
         }
 
@@ -131,15 +107,14 @@ final class TileMap implements Walkable{
         int[][] copy = new int[layout.length][];
 
         for (int row = 0; row < layout.length; row++) {
-            if (layout[row].length != columns){
+            if (layout[row].length != columns) {
                 throw new IllegalArgumentException("Row " + row + " has " + layout[row].length
                         + " columns, expected " + columns);
             }
             for (int column = 0; column < columns; column++) {
-                int tile = layout[row][column];
-                if (tile < 0 || tile >= tileCount){
-                    throw new IllegalArgumentException("Tile " + tile + " at (" + row + ", " + column
-                        + ") is outside 0.." + (tileCount - 1));
+                if (layout[row][column] < 0) {
+                    throw new IllegalArgumentException("Tile " + layout[row][column] + " at (" + row + ", "
+                            + column + ") is negative");
                 }
             }
             copy[row] = layout[row].clone();

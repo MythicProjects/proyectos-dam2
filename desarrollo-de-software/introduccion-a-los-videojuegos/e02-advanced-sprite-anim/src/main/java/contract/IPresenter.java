@@ -1,6 +1,5 @@
 package contract;
 
-import java.awt.image.BufferedImage;
 import java.util.List;
 
 public interface IPresenter {
@@ -15,8 +14,6 @@ public interface IPresenter {
     // Drawing
     // ------------------------------------------------------------------
 
-    BufferedImage background();
-    List<AnimationView> animationViews();
     int entityCount();
     List<EntityStateDTO> entityStates();
     int playerEntityId();
@@ -35,8 +32,6 @@ public interface IPresenter {
     // ------------------------------------------------------------------
 
     void setRenderSpeed(int fps);
-    int playerSpeed();
-    void setPlayerSpeed(int fps);
     int playerMoveSpeed();
     void setPlayerMoveSpeed(int pixelsPerSecond);
 

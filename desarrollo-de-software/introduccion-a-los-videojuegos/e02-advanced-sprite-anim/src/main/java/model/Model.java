@@ -13,8 +13,6 @@ public class Model implements IModel {
 
     public static final int TILE_SIZE = 16;
 
-    private static final double DEFAULT_PLAYER_SPEED = 48;   // px/s: 3 tiles
-
     private final List<Entity> entities = new CopyOnWriteArrayList<>();
 
     private int nextEntityId;
@@ -42,19 +40,19 @@ public class Model implements IModel {
     }
 
     // --- returns the entity id the model assigned
-    public int addPlayer(String assetId, double x, double y) {
+    public int addPlayer(String assetId, double x, double y, double speed) {
         if (this.player != null) {
             throw new IllegalStateException("There is already a player");
         }
-        Entity entity = createEntity(assetId, x, y, EntityState.IDLE, DEFAULT_PLAYER_SPEED, this::playerBlocked);
+        Entity entity = createEntity(assetId, x, y, EntityState.IDLE, speed, this::playerBlocked);
         this.player = entity;
         this.entities.add(0, entity);
         return entity.id();
     }
 
     // --- NPCs walk in place; bumping does nothing yet
-    public int addNpc(String assetId, double x, double y) {
-        Entity entity = createEntity(assetId, x, y, EntityState.WALK, 0, () -> {});
+    public int addNpc(String assetId, double x, double y, double speed) {
+        Entity entity = createEntity(assetId, x, y, EntityState.WALK, speed, () -> {});
         this.entities.add(entity);
         return entity.id();
     }

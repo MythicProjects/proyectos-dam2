@@ -2,12 +2,14 @@ package model;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import contract.Direction;
+import contract.EntityStateDTO;
 import contract.IModel;
 import contract.IModelListener;
 
@@ -18,6 +20,7 @@ public class Model implements IModel {
     private final SpritePool pool = new SpritePool();
     private final List<Entity> entities = new CopyOnWriteArrayList<>();
 
+    private int nextEntityId;
     private Entity player;
     private TileMap map;
     private volatile IModelListener listener;
@@ -87,6 +90,14 @@ public class Model implements IModel {
         return copyOf(this.map.background());
     }
 
+    @Override
+    public int[][] tileLayout() {
+        if (this.map == null) {
+            throw new IllegalStateException("No tile map: call setTileMap() in main");
+        }
+        return this.map.layout();
+    }
+
     // ------------------------------------------------------------------
     // Entities
     // ------------------------------------------------------------------
@@ -107,11 +118,36 @@ public class Model implements IModel {
     @Override public String name(int index) { return this.entities.get(index).name(); }
     @Override public int fps(int index) { return this.entities.get(index).fps(); }
 
+    @Override
+    public int[] entityIds() {
+        int[] ids = new int[this.entities.size()];
+        for (int i = 0; i < ids.length; i++) {
+            ids[i] = this.entities.get(i).id();
+        }
+        return ids;
+    }
+
+    @Override
+    public String assetId(int entityId) {
+        return requireEntity(entityId).assetId();
+    }
+
+    // --- render thread calls this once per frame
+    @Override
+    public List<EntityStateDTO> entityStates() {
+        List<EntityStateDTO> states = new ArrayList<>(this.entities.size());
+        for (Entity entity : this.entities) {
+            states.add(entity.snapshot());
+        }
+        return states;
+    }
+
     // ------------------------------------------------------------------
     // Player
     // ------------------------------------------------------------------
 
     // --- Swing thread calls these (keys and sliders)
+    @Override public int playerEntityId() { return requirePlayer().id(); }
     @Override public int playerFps() { return requirePlayer().fps(); }
     @Override public void setPlayerFps(int fps) { requirePlayer().setFps(fps); }
 
@@ -135,8 +171,17 @@ public class Model implements IModel {
             idle.put(direction, new SpriteAnimation(this.pool.get(sprite + "/idle-" + dir), 0));
             walk.put(direction, new SpriteAnimation(this.pool.get(sprite + "/walk-" + dir), fps));
         }
-        return new Entity(name, idle, walk, x, y, Direction.DOWN, state,
+        return new Entity(this.nextEntityId++, sprite, name, idle, walk, x, y, Direction.DOWN, state,
                 this::isFree, speed, onBlocked);
+    }
+
+    private Entity requireEntity(int entityId) {
+        for (Entity entity : this.entities) {
+            if (entity.id() == entityId) {
+                return entity;
+            }
+        }
+        throw new IllegalArgumentException("Unknown entity id: " + entityId);
     }
 
     private Entity requirePlayer() {

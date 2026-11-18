@@ -10,6 +10,13 @@ public interface IView {
     void start();
 
     // ------------------------------------------------------------------
+    // Scene (registered once, before start)
+    // ------------------------------------------------------------------
+
+    void addRenderable(int entityId, String assetId);
+    void setTileLayout(int[][] layout);
+
+    // ------------------------------------------------------------------
     // Render speed
     // ------------------------------------------------------------------
 

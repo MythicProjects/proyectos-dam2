@@ -6,6 +6,7 @@ import java.util.List;
 
 import contract.AnimationView;
 import contract.Direction;
+import contract.EntityStateDTO;
 import contract.IModel;
 import contract.IModelListener;
 import contract.IPresenter;
@@ -60,6 +61,10 @@ public class Presenter implements IPresenter, IModelListener {
 
     @Override
     public void start() {
+        for (int entityId : this.model.entityIds()) {
+            this.view.addRenderable(entityId, this.model.assetId(entityId));
+        }
+        this.view.setTileLayout(this.model.tileLayout());
         this.model.start();
         this.view.start();
     }
@@ -92,6 +97,17 @@ public class Presenter implements IPresenter, IModelListener {
     @Override
     public int entityCount() {
         return this.model.entityCount();
+    }
+
+    // --- render thread calls this once per frame
+    @Override
+    public List<EntityStateDTO> entityStates() {
+        return this.model.entityStates();
+    }
+
+    @Override
+    public int playerEntityId() {
+        return this.model.playerEntityId();
     }
 
     // ------------------------------------------------------------------

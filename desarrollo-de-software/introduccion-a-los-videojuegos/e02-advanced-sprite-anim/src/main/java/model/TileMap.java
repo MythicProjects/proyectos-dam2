@@ -29,6 +29,14 @@ final class TileMap implements Walkable{
     int columns() { return this.layout[0].length; }
     int tileSize() { return this.tileSize; }
 
+    int[][] layout() {
+        int[][] copy = new int[this.layout.length][];
+        for (int row = 0; row < this.layout.length; row++) {
+            copy[row] = this.layout[row].clone();
+        }
+        return copy;
+    }
+
     BufferedImage background(){ return this.background; }
 
     // ------------------------------------------------------------------

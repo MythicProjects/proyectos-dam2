@@ -5,12 +5,15 @@ import java.util.EnumMap;
 import java.util.Map;
 
 import contract.Direction;
+import contract.EntityStateDTO;
 
 final class Entity implements Runnable{
     private static final long TICK_MS = 5;
     private static final int FEET_INSET_X = 3;
     private static final int FEET_TOP = 8;
 
+    private final int id;
+    private final String assetId;
     private final String name;
 
     private final Map<Direction, SpriteAnimation> idle;
@@ -32,13 +35,15 @@ final class Entity implements Runnable{
     // Construction
     // ------------------------------------------------------------------
 
-    Entity(String name,
+    Entity(int id, String assetId, String name,
         Map<Direction, SpriteAnimation> idle,
         Map<Direction, SpriteAnimation> walk,
         int x, int y, Direction facing, EntityState state,
         Walkable terrain, double speed, Runnable onBlocked ) {
         requireAllDirections(name, "idle", idle);
         requireAllDirections(name, "walk", walk);
+        this.id = id;
+        this.assetId = assetId;
         this.name = name;
         this.idle = new EnumMap<>(idle);
         this.walk = new EnumMap<>(walk);
@@ -100,6 +105,8 @@ final class Entity implements Runnable{
     // ------------------------------------------------------------------
 
     // --- render thread calls these through the model
+    int id() { return this.id; }
+    String assetId() { return this.assetId; }
     String name() { return this.name; }
     int x() { return (int) this.px; }
     int y() { return (int) this.py; }
@@ -107,6 +114,10 @@ final class Entity implements Runnable{
 
     BufferedImage currentFrame(){
         return current().currentFrame();
+    }
+
+    EntityStateDTO snapshot() {
+        return new EntityStateDTO(this.id, this.px, this.py, this.facing, this.state == EntityState.WALK);
     }
 
     int fps(){

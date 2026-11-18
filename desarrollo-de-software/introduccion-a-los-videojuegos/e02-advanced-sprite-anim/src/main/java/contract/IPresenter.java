@@ -18,6 +18,8 @@ public interface IPresenter {
     BufferedImage background();
     List<AnimationView> animationViews();
     int entityCount();
+    List<EntityStateDTO> entityStates();
+    int playerEntityId();
 
     // ------------------------------------------------------------------
     // Speed limits

@@ -92,16 +92,24 @@ public class View implements IView {
         render.start();
     }
 
-    /** Render loop: ask the state of every entity, repaint, wait, repeat. */
+    /** Render loop on a fixed clock: ask the state of every entity, repaint, wait until the next frame. */
     private void render(Canvas canvas) {
+        long nextFrame = System.nanoTime();
         while (true) {
             for (int i = 0; i < this.renderables.size(); i++) {
                 EntityRenderable renderable = this.renderables.get(i);
-                renderable.setState(this.presenter.animationView(renderable.entityId()));
+                renderable.setState(this.presenter.state(renderable.entityId()));
             }
             canvas.repaint();
+
+            nextFrame += 1_000_000_000L / this.renderFps;
+            long wait = nextFrame - System.nanoTime();
+            if (wait <= 0) {
+                nextFrame = System.nanoTime();  // late: resynchronize instead of rushing
+                continue;
+            }
             try {
-                Thread.sleep(1000 / this.renderFps);
+                Thread.sleep(wait / 1_000_000, (int) (wait % 1_000_000));
             } catch (InterruptedException e) {
                 return;
             }
@@ -115,7 +123,7 @@ public class View implements IView {
         for (EntityRenderable renderable : this.renderables) {
             int entityId = renderable.entityId();
             controls.addTitle(renderable.assetId() + " #" + entityId);
-            int scale = (int) Math.round(this.presenter.animationView(entityId).scale());
+            int scale = (int) Math.round(this.presenter.state(entityId).scale());
             controls.addSlider("size", 1, 8, scale, size -> this.presenter.setScale(entityId, size));
             controls.addSlider("fps", SpriteAnimation.MIN_FPS, SpriteAnimation.MAX_FPS, renderable.animationFps(),
                     renderable::setAnimationFps);

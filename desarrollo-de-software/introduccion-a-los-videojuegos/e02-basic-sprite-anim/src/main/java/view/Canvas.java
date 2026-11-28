@@ -5,14 +5,16 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.util.List;
 
 import javax.swing.JPanel;
 
-import contract.AnimationView;
+import contract.EntityStateDTO;
 
 /** Draws every entity with its current frame and its last state. */
 final class Canvas extends JPanel {
@@ -39,18 +41,21 @@ final class Canvas extends JPanel {
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);   // sharp pixels
 
+        AffineTransform base = g2.getTransform();
         for (int i = 0; i < this.renderables.size(); i++) {
             EntityRenderable renderable = this.renderables.get(i);
-            AnimationView state = renderable.state();
+            EntityStateDTO state = renderable.state();
             if (state == null) {
                 continue;                   // not asked for yet
             }
             BufferedImage frame = renderable.frame();
             int width = (int) Math.round(frame.getWidth() * state.scale());
             int height = (int) Math.round(frame.getHeight() * state.scale());
-            int left = (int) Math.round(state.x()) - width / 2;     // (x, y) is the center
-            int top = (int) Math.round(state.y()) - height / 2;
-            g2.drawImage(frame, left, top, width, height, null);
+            g2.translate((int) Math.round(state.x()), (int) Math.round(state.y()));   // (x, y) is the center
+            g2.rotate(Math.toRadians(state.rotation()));
+            g2.drawImage(frame, -width / 2, -height / 2, width, height, null);
+            g2.setTransform(base);
         }
+        Toolkit.getDefaultToolkit().sync();     // flushes the frame now on Linux
     }
 }

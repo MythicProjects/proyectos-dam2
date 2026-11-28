@@ -9,10 +9,7 @@ public interface IModel {
     List<Integer> entityIds();
     String assetId(int entityId);
     EntityType entityType(int entityId);
-    double x(int entityId);
-    double y(int entityId);
-    double rotation(int entityId);
-    double scale(int entityId);
+    EntityStateDTO state(int entityId);
 
     void setPosition(int entityId, double x, double y);
     void setRotation(int entityId, double degrees);

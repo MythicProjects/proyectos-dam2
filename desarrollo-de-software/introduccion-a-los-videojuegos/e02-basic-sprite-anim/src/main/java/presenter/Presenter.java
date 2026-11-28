@@ -1,7 +1,8 @@
 package presenter;
 
-import contract.AnimationView;
 import contract.Arrow;
+import contract.EntityStateDTO;
+import contract.EntityType;
 import contract.IModel;
 import contract.IPresenter;
 import contract.IView;
@@ -31,11 +32,8 @@ public final class Presenter implements IPresenter {
         this.view.start();
     }
 
-    @Override
-    public AnimationView animationView(int entityId) {
-        return new AnimationView(entityId, this.model.x(entityId), this.model.y(entityId),
-                this.model.rotation(entityId), this.model.scale(entityId));
-    }
+    @Override public EntityType entityType(int entityId) { return this.model.entityType(entityId); }
+    @Override public EntityStateDTO state(int entityId) { return this.model.state(entityId); }
 
     @Override
     public void setScale(int entityId, double scale) {

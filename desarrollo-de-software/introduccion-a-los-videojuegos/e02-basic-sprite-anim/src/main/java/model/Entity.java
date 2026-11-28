@@ -1,5 +1,6 @@
 package model;
 
+import contract.EntityStateDTO;
 import contract.EntityType;
 
 /** One entity of the world: its center, rotation and scale, always kept inside the world. No images. */
@@ -48,8 +49,10 @@ final class Entity {
 
     synchronized double x() { return this.x; }
     synchronized double y() { return this.y; }
-    synchronized double rotation() { return this.rotation; }
-    synchronized double scale() { return this.scale; }
+
+    synchronized EntityStateDTO state() {
+        return new EntityStateDTO(this.id, this.x, this.y, this.rotation, this.scale);
+    }
 
     void update(double seconds) {
         this.movement.update(this, seconds);

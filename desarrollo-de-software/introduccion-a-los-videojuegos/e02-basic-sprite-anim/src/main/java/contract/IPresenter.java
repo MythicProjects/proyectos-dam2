@@ -4,7 +4,8 @@ package contract;
 public interface IPresenter {
     void start();
 
-    AnimationView animationView(int entityId);
+    EntityType entityType(int entityId);
+    EntityStateDTO state(int entityId);
 
     void setScale(int entityId, double scale);
     void setArrow(Arrow arrow, boolean pressed);

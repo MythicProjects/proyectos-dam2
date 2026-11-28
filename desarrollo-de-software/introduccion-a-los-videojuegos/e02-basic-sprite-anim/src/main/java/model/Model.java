@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import contract.Arrow;
+import contract.EntityStateDTO;
 import contract.EntityType;
 import contract.IModel;
 
@@ -80,10 +81,7 @@ public class Model implements IModel {
 
     @Override public String assetId(int id) { return entity(id).assetId(); }
     @Override public EntityType entityType(int id) { return entity(id).type(); }
-    @Override public double x(int id) { return entity(id).x(); }
-    @Override public double y(int id) { return entity(id).y(); }
-    @Override public double rotation(int id) { return entity(id).rotation(); }
-    @Override public double scale(int id) { return entity(id).scale(); }
+    @Override public EntityStateDTO state(int id) { return entity(id).state(); }
 
     @Override public void setPosition(int id, double x, double y) { entity(id).setPosition(x, y); }
     @Override public void setRotation(int id, double degrees) { entity(id).setRotation(degrees); }

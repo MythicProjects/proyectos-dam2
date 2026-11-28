@@ -2,7 +2,7 @@ package view;
 
 import java.awt.image.BufferedImage;
 
-import contract.AnimationView;
+import contract.EntityStateDTO;
 
 /** What the view keeps for one model entity: which asset it draws, its animation and its last state. */
 final class EntityRenderable {
@@ -10,7 +10,7 @@ final class EntityRenderable {
     private final int entityId;
     private final String assetId;
     private final SpriteAnimation animation;
-    private volatile AnimationView state;   // written by Render, read by Swing
+    private volatile EntityStateDTO state;   // written by Render, read by Swing
 
     EntityRenderable(int entityId, String assetId, BufferedImage[] frames, int fps) {
         this.entityId = entityId;
@@ -26,8 +26,8 @@ final class EntityRenderable {
     String assetId() { return this.assetId; }
     BufferedImage frame() { return this.animation.frame(); }
     int animationFps() { return this.animation.fps(); }
-    AnimationView state() { return this.state; }
+    EntityStateDTO state() { return this.state; }
 
     void setAnimationFps(int fps) { this.animation.setFps(fps); }
-    void setState(AnimationView state) { this.state = state; }
+    void setState(EntityStateDTO state) { this.state = state; }
 }

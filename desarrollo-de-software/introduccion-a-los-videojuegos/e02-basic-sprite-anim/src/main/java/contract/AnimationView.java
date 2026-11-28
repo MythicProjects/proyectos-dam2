@@ -1,6 +1,4 @@
 package contract;
 
-import java.awt.image.BufferedImage;
-
-/** Everything the view needs to draw one animation. Immutable. */
-public record AnimationView(String name, BufferedImage image, int x, int y, int scale, int fps) {}
+/** Where and how big one entity is drawn. Immutable. */
+public record AnimationView(int entityId, int x, int y, int scale) {}

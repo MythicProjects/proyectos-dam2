@@ -1,31 +1,26 @@
-package model;
+package view;
 
 import java.awt.image.BufferedImage;
 
-/** One animation on screen: shared frames, its own position, size, speed and thread. */
+/** Shared frames, the current frame index, its speed and its own thread. */
 final class SpriteAnimation implements Runnable {
 
-    private final String name;
+    static final int MIN_FPS = 1;
+    static final int MAX_FPS = 30;
+
     private final BufferedImage[] frames;   // shared through the pool, never modified
-    private final int x;
-    private final int y;
 
     // Written by one thread, read by another
     private volatile int frameIndex;
     private volatile int fps;
-    private volatile int scale;
 
-    SpriteAnimation(String name, BufferedImage[] frames, int x, int y, int fps, int scale) {
-        this.name = name;
+    SpriteAnimation(BufferedImage[] frames, int fps) {
         this.frames = frames;
-        this.x = x;
-        this.y = y;
-        this.fps = fps;
-        this.scale = scale;
+        setFps(fps);
     }
 
-    void start() {
-        Thread thread = new Thread(this, "Animation " + this.name);
+    void start(String threadName) {
+        Thread thread = new Thread(this, threadName);
         thread.setDaemon(true);             // closes with the window
         thread.start();
     }
@@ -43,13 +38,8 @@ final class SpriteAnimation implements Runnable {
         }
     }
 
-    String name() { return this.name; }
     BufferedImage frame() { return this.frames[this.frameIndex]; }
-    int x() { return this.x; }
-    int y() { return this.y; }
     int fps() { return this.fps; }
-    int scale() { return this.scale; }
 
-    void setFps(int fps) { this.fps = Math.max(1, fps); }   // 0 would divide by zero
-    void setScale(int scale) { this.scale = Math.max(1, scale); }
+    void setFps(int fps) { this.fps = Math.clamp(fps, MIN_FPS, MAX_FPS); }   // 0 would divide by zero
 }

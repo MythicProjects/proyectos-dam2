@@ -12,19 +12,15 @@ import javax.swing.JPanel;
 
 import contract.AnimationView;
 
-/** Draws the last list of animations it was given. */
+/** Draws every entity with its current frame and its last state. */
 final class Canvas extends JPanel {
 
-    private volatile List<AnimationView> views = List.of();   // written by Render, read by Swing
+    private final List<EntityRenderable> renderables;
 
-    Canvas(int width, int height) {
+    Canvas(List<EntityRenderable> renderables, int width, int height) {
+        this.renderables = renderables;
         setPreferredSize(new Dimension(width, height));
         setBackground(Color.DARK_GRAY);
-    }
-
-    void setViews(List<AnimationView> views) {
-        this.views = views;
-        repaint();                          // asks Swing to call paintComponent soon
     }
 
     @Override
@@ -33,14 +29,17 @@ final class Canvas extends JPanel {
         Graphics2D g2 = (Graphics2D) g;
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);   // sharp pixels
-        g2.setColor(Color.WHITE);
 
-        for (AnimationView view : this.views) {
-            BufferedImage image = view.image();
-            int width = image.getWidth() * view.scale();
-            int height = image.getHeight() * view.scale();
-            g2.drawImage(image, view.x(), view.y(), width, height, null);
-            g2.drawString(view.name() + "  " + view.fps() + " fps", view.x(), view.y() - 4);
+        for (int i = 0; i < this.renderables.size(); i++) {
+            EntityRenderable renderable = this.renderables.get(i);
+            AnimationView state = renderable.state();
+            if (state == null) {
+                continue;                   // not asked for yet
+            }
+            BufferedImage frame = renderable.frame();
+            int width = frame.getWidth() * state.scale();
+            int height = frame.getHeight() * state.scale();
+            g2.drawImage(frame, state.x(), state.y(), width, height, null);
         }
     }
 }

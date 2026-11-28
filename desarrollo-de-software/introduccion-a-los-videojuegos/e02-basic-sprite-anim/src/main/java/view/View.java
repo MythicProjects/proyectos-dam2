@@ -3,31 +3,38 @@ package view;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import javax.swing.JFrame;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
-import contract.AnimationView;
 import contract.IPresenter;
 import contract.IView;
 
-/** The window: canvas on the left, sliders on the right, and the render thread. */
-public class View extends JFrame implements IView, Runnable {
+/** The sprite pool, one renderable per entity, the window and the render thread. */
+public class View implements IView {
 
-    private final Canvas canvas = new Canvas(820, 460);
-    private final ControlPanel controls = new ControlPanel();
-    private IPresenter presenter;
-    private volatile int renderFps = 30;
+    private static final int DEFAULT_ANIMATION_FPS = 8;
 
-    public View() {
-        super("Sprite Animation");
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        add(this.canvas, BorderLayout.CENTER);
-        JScrollPane scroll = new JScrollPane(this.controls);       // 21 sliders: they need scrolling
-        scroll.setPreferredSize(new Dimension(240, 460));         // as tall as the canvas
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        add(scroll, BorderLayout.EAST);
+    private final SpritePool pool;
+    private final int width;
+    private final int height;
+    private final List<EntityRenderable> renderables = new CopyOnWriteArrayList<>();
+    private volatile IPresenter presenter;
+    private volatile int renderFps = 60;
+
+    public View(List<SpriteAsset> catalog, int width, int height) {
+        this.pool = new SpritePool(catalog);
+        this.width = width;
+        this.height = height;
+    }
+
+    public int frameWidth(String assetId) { return this.pool.frames(assetId)[0].getWidth(); }
+    public int frameHeight(String assetId) { return this.pool.frames(assetId)[0].getHeight(); }
+
+    public void setAnimationFps(int entityId, int fps) {
+        renderable(entityId).setAnimationFps(fps);
     }
 
     @Override
@@ -36,28 +43,52 @@ public class View extends JFrame implements IView, Runnable {
     }
 
     @Override
+    public void addRenderable(int entityId, String assetId) {
+        for (EntityRenderable renderable : this.renderables) {
+            if (renderable.entityId() == entityId) {
+                throw new IllegalArgumentException("Entity already registered: " + entityId);
+            }
+        }
+        this.renderables.add(new EntityRenderable(entityId, assetId, this.pool.frames(assetId), DEFAULT_ANIMATION_FPS));
+    }
+
+    @Override
     public void start() {
-        SwingUtilities.invokeLater(() -> {      // Swing components are built on Swing's thread
-            buildControls();
-            pack();
-            setLocationRelativeTo(null);
-            setVisible(true);
-        });
-        Thread render = new Thread(this, "Render");
+        for (EntityRenderable renderable : this.renderables) {
+            renderable.start();
+        }
+        SwingUtilities.invokeLater(this::buildWindow);  // Swing components are built on Swing's thread
+    }
+
+    private void buildWindow() {
+        Canvas canvas = new Canvas(this.renderables, this.width, this.height);
+        ControlPanel controls = new ControlPanel();
+        buildControls(controls);
+
+        JFrame frame = new JFrame("Sprite Animation");
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.add(canvas, BorderLayout.CENTER);
+        JScrollPane scroll = new JScrollPane(controls);
+        scroll.setPreferredSize(new Dimension(240, this.height));
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        frame.add(scroll, BorderLayout.EAST);
+        frame.pack();
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+
+        Thread render = new Thread(() -> render(canvas), "Render");
         render.setDaemon(true);
         render.start();
     }
 
-    @Override
-    public void setRenderFps(int fps) {
-        this.renderFps = Math.max(1, fps);
-    }
-
-    /** Render loop: ask what to draw, hand it to the canvas, wait, repeat. */
-    @Override
-    public void run() {
+    /** Render loop: ask the state of every entity, repaint, wait, repeat. */
+    private void render(Canvas canvas) {
         while (true) {
-            this.canvas.setViews(this.presenter.animationViews());
+            for (int i = 0; i < this.renderables.size(); i++) {
+                EntityRenderable renderable = this.renderables.get(i);
+                renderable.setState(this.presenter.animationView(renderable.entityId()));
+            }
+            canvas.repaint();
             try {
                 Thread.sleep(1000 / this.renderFps);
             } catch (InterruptedException e) {
@@ -66,17 +97,26 @@ public class View extends JFrame implements IView, Runnable {
         }
     }
 
-    private void buildControls() {
-        this.controls.addTitle("Render");
-        this.controls.addSlider("fps", 1, 60, this.renderFps, fps -> this.presenter.setRenderFps(fps));
+    private void buildControls(ControlPanel controls) {
+        controls.addTitle("Render");
+        controls.addSlider("fps", 1, 120, this.renderFps, fps -> this.renderFps = fps);
 
-        List<AnimationView> views = this.presenter.animationViews();
-        for (int i = 0; i < views.size(); i++) {
-            int index = i;                      // lambdas need an effectively final copy
-            AnimationView view = views.get(i);
-            this.controls.addTitle(view.name());
-            this.controls.addSlider("size", 1, 8, view.scale(), s -> this.presenter.setScale(index, s));
-            this.controls.addSlider("fps", 1, 30, view.fps(), f -> this.presenter.setFps(index, f));
+        for (EntityRenderable renderable : this.renderables) {
+            int entityId = renderable.entityId();
+            controls.addTitle(renderable.assetId() + " #" + entityId);
+            controls.addSlider("size", 1, 8, this.presenter.animationView(entityId).scale(),
+                    scale -> this.presenter.setScale(entityId, scale));
+            controls.addSlider("fps", SpriteAnimation.MIN_FPS, SpriteAnimation.MAX_FPS, renderable.animationFps(),
+                    renderable::setAnimationFps);
         }
+    }
+
+    private EntityRenderable renderable(int entityId) {
+        for (EntityRenderable renderable : this.renderables) {
+            if (renderable.entityId() == entityId) {
+                return renderable;
+            }
+        }
+        throw new IllegalArgumentException("Unknown entity: " + entityId);
     }
 }

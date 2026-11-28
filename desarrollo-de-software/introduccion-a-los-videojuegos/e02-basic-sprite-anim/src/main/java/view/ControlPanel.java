@@ -11,6 +11,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSlider;
 import javax.swing.JTable;
+import javax.swing.SwingConstants;
 import javax.swing.Timer;
 import javax.swing.event.CellEditorListener;
 import javax.swing.event.ChangeEvent;
@@ -47,7 +48,9 @@ final class ControlPanel extends JPanel {
         general.add(realLabel);
 
         JTable table = new JTable(tableModel);
-        table.setDefaultRenderer(Double.class, new DefaultTableCellRenderer());   // dot decimals, as the editor expects
+        DefaultTableCellRenderer decimals = new DefaultTableCellRenderer();      // dot decimals, as the editor expects
+        decimals.setHorizontalAlignment(SwingConstants.RIGHT);
+        table.setDefaultRenderer(Double.class, decimals);
         table.putClientProperty("terminateEditOnFocusLost", true);
         table.setPreferredScrollableViewportSize(new Dimension(table.getPreferredSize().width,
                 table.getRowHeight() * tableModel.getRowCount()));

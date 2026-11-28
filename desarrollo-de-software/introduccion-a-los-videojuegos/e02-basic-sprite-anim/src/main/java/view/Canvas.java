@@ -21,6 +21,11 @@ final class Canvas extends JPanel {
 
     private final List<EntityRenderable> renderables;
 
+    // Only used on Swing's thread
+    private int paintCount;
+    private long countStart = System.nanoTime();
+    private int measuredFps;
+
     Canvas(List<EntityRenderable> renderables, int width, int height) {
         this.renderables = renderables;
         setPreferredSize(new Dimension(width, height));
@@ -32,6 +37,10 @@ final class Canvas extends JPanel {
                 requestFocusInWindow();
             }
         });
+    }
+
+    int measuredFps() {
+        return this.measuredFps;
     }
 
     @Override
@@ -56,6 +65,18 @@ final class Canvas extends JPanel {
             g2.drawImage(frame, -width / 2, -height / 2, width, height, null);
             g2.setTransform(base);
         }
+        countFrame();
         Toolkit.getDefaultToolkit().sync();     // flushes the frame now on Linux
+    }
+
+    /** Frames really painted during the last second. */
+    private void countFrame() {
+        this.paintCount++;
+        long now = System.nanoTime();
+        if (now - this.countStart >= 1_000_000_000L) {
+            this.measuredFps = (int) Math.round(this.paintCount * 1e9 / (now - this.countStart));
+            this.paintCount = 0;
+            this.countStart = now;
+        }
     }
 }

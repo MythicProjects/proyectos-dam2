@@ -55,6 +55,21 @@ public final class Presenter implements IPresenter {
     @Override public EntityStateDTO state(int entityId) { return this.model.state(entityId); }
 
     @Override
+    public void setPosition(int entityId, double x, double y) {
+        if (Double.isFinite(x) && Double.isFinite(y)) {
+            this.model.setPosition(entityId, x, y);     // the model keeps it inside the world
+        }
+    }
+
+    @Override
+    public void setRotation(int entityId, double degrees) {
+        if (Double.isFinite(degrees)) {
+            double normalized = degrees % 360;
+            this.model.setRotation(entityId, normalized < 0 ? normalized + 360 : normalized);
+        }
+    }
+
+    @Override
     public void setScale(int entityId, double scale) {
         if (Double.isFinite(scale)) {
             this.model.setScale(entityId, Math.clamp(scale, MIN_SCALE, MAX_SCALE));

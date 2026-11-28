@@ -1,14 +1,12 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import javax.swing.JFrame;
-import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
 import contract.IPresenter;
@@ -17,6 +15,8 @@ import contract.IView;
 /** The sprite pool, one renderable per entity, the window and the render thread. */
 public class View implements IView {
 
+    static final int MIN_RENDER_FPS = 1;
+    static final int MAX_RENDER_FPS = 120;
     private static final int DEFAULT_ANIMATION_FPS = 8;
 
     private final SpritePool pool;
@@ -93,16 +93,15 @@ public class View implements IView {
                 keyboard.releaseAll();
             }
         });
-        ControlPanel controls = new ControlPanel();
-        buildControls(controls);
+        EntityTableModel tableModel = new EntityTableModel(this.renderables, this.presenter);
+        ControlPanel controls = new ControlPanel(this.presenter, tableModel, canvas, this.renderFps,
+                fps -> this.renderFps = Math.clamp(fps, MIN_RENDER_FPS, MAX_RENDER_FPS));
 
         JFrame frame = new JFrame("Sprite Animation");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.add(canvas, BorderLayout.CENTER);
-        JScrollPane scroll = new JScrollPane(controls);
-        scroll.setPreferredSize(new Dimension(240, this.height));
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        frame.add(scroll, BorderLayout.EAST);
+        frame.add(controls, BorderLayout.SOUTH);
+        frame.setResizable(false);              // the canvas must stay as big as the world
         frame.pack();
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
@@ -134,23 +133,6 @@ public class View implements IView {
             } catch (InterruptedException e) {
                 return;
             }
-        }
-    }
-
-    private void buildControls(ControlPanel controls) {
-        controls.addButton("Play", this.presenter::play);
-        controls.addButton("Pause", this.presenter::pause);
-        controls.addButton("Stop", this.presenter::stop);
-        controls.addTitle("Render");
-        controls.addSlider("fps", 1, 120, this.renderFps, fps -> this.renderFps = fps);
-
-        for (EntityRenderable renderable : this.renderables) {
-            int entityId = renderable.entityId();
-            controls.addTitle(renderable.assetId() + " #" + entityId);
-            int scale = (int) Math.round(this.presenter.state(entityId).scale());
-            controls.addSlider("size", 1, 8, scale, size -> this.presenter.setScale(entityId, size));
-            controls.addSlider("fps", SpriteAnimation.MIN_FPS, SpriteAnimation.MAX_FPS, renderable.animationFps(),
-                    renderable::setAnimationFps);
         }
     }
 

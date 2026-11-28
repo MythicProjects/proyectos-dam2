@@ -10,6 +10,8 @@ public interface IPresenter {
     EntityType entityType(int entityId);
     EntityStateDTO state(int entityId);
 
+    void setPosition(int entityId, double x, double y);
+    void setRotation(int entityId, double degrees);
     void setScale(int entityId, double scale);
     void setArrow(Arrow arrow, boolean pressed);
 }

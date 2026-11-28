@@ -4,13 +4,18 @@ import java.util.List;
 
 /** What the presenter can ask the model. */
 public interface IModel {
-    void start();
+    void start();                       // starts one movement thread per moving entity
 
     List<Integer> entityIds();
     String assetId(int entityId);
-    int x(int entityId);
-    int y(int entityId);
-    int scale(int entityId);
+    EntityType entityType(int entityId);
+    double x(int entityId);
+    double y(int entityId);
+    double rotation(int entityId);
+    double scale(int entityId);
 
-    void setScale(int entityId, int scale);
+    void setPosition(int entityId, double x, double y);
+    void setRotation(int entityId, double degrees);
+    void setScale(int entityId, double scale);
+    void setArrow(Arrow arrow, boolean pressed);
 }

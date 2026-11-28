@@ -5,6 +5,8 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.List;
 
@@ -21,6 +23,13 @@ final class Canvas extends JPanel {
         this.renderables = renderables;
         setPreferredSize(new Dimension(width, height));
         setBackground(Color.DARK_GRAY);
+        setFocusable(true);                 // receives the arrow keys
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                requestFocusInWindow();
+            }
+        });
     }
 
     @Override
@@ -37,9 +46,11 @@ final class Canvas extends JPanel {
                 continue;                   // not asked for yet
             }
             BufferedImage frame = renderable.frame();
-            int width = frame.getWidth() * state.scale();
-            int height = frame.getHeight() * state.scale();
-            g2.drawImage(frame, state.x(), state.y(), width, height, null);
+            int width = (int) Math.round(frame.getWidth() * state.scale());
+            int height = (int) Math.round(frame.getHeight() * state.scale());
+            int left = (int) Math.round(state.x()) - width / 2;     // (x, y) is the center
+            int top = (int) Math.round(state.y()) - height / 2;
+            g2.drawImage(frame, left, top, width, height, null);
         }
     }
 }

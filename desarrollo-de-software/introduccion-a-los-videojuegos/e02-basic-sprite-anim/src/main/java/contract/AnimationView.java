@@ -1,4 +1,4 @@
 package contract;
 
-/** Where and how big one entity is drawn. Immutable. */
-public record AnimationView(int entityId, int x, int y, int scale) {}
+/** Where one entity is drawn: its center, rotation in degrees and scale. Immutable. */
+public record AnimationView(int entityId, double x, double y, double rotation, double scale) {}

@@ -6,5 +6,6 @@ public interface IPresenter {
 
     AnimationView animationView(int entityId);
 
-    void setScale(int entityId, int scale);
+    void setScale(int entityId, double scale);
+    void setArrow(Arrow arrow, boolean pressed);
 }

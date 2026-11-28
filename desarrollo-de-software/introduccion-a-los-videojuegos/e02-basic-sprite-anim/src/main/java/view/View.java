@@ -2,6 +2,8 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -62,6 +64,14 @@ public class View implements IView {
 
     private void buildWindow() {
         Canvas canvas = new Canvas(this.renderables, this.width, this.height);
+        Keyboard keyboard = new Keyboard(this.presenter);
+        canvas.addKeyListener(keyboard);
+        canvas.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                keyboard.releaseAll();
+            }
+        });
         ControlPanel controls = new ControlPanel();
         buildControls(controls);
 
@@ -75,6 +85,7 @@ public class View implements IView {
         frame.pack();
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
+        canvas.requestFocusInWindow();
 
         Thread render = new Thread(() -> render(canvas), "Render");
         render.setDaemon(true);
@@ -104,8 +115,8 @@ public class View implements IView {
         for (EntityRenderable renderable : this.renderables) {
             int entityId = renderable.entityId();
             controls.addTitle(renderable.assetId() + " #" + entityId);
-            controls.addSlider("size", 1, 8, this.presenter.animationView(entityId).scale(),
-                    scale -> this.presenter.setScale(entityId, scale));
+            int scale = (int) Math.round(this.presenter.animationView(entityId).scale());
+            controls.addSlider("size", 1, 8, scale, size -> this.presenter.setScale(entityId, size));
             controls.addSlider("fps", SpriteAnimation.MIN_FPS, SpriteAnimation.MAX_FPS, renderable.animationFps(),
                     renderable::setAnimationFps);
         }

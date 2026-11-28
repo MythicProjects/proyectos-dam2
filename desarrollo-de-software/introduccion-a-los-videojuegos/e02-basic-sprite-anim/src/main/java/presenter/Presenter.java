@@ -1,6 +1,7 @@
 package presenter;
 
 import contract.AnimationView;
+import contract.Arrow;
 import contract.IModel;
 import contract.IPresenter;
 import contract.IView;
@@ -8,8 +9,8 @@ import contract.IView;
 /** The only piece that talks to both: passes data to the view and orders to the model. */
 public final class Presenter implements IPresenter {
 
-    private static final int MIN_SCALE = 1;
-    private static final int MAX_SCALE = 8;
+    private static final double MIN_SCALE = 0.5;
+    private static final double MAX_SCALE = 10;
 
     private final IModel model;
     private final IView view;
@@ -32,11 +33,19 @@ public final class Presenter implements IPresenter {
 
     @Override
     public AnimationView animationView(int entityId) {
-        return new AnimationView(entityId, this.model.x(entityId), this.model.y(entityId), this.model.scale(entityId));
+        return new AnimationView(entityId, this.model.x(entityId), this.model.y(entityId),
+                this.model.rotation(entityId), this.model.scale(entityId));
     }
 
     @Override
-    public void setScale(int entityId, int scale) {
-        this.model.setScale(entityId, Math.clamp(scale, MIN_SCALE, MAX_SCALE));
+    public void setScale(int entityId, double scale) {
+        if (Double.isFinite(scale)) {
+            this.model.setScale(entityId, Math.clamp(scale, MIN_SCALE, MAX_SCALE));
+        }
+    }
+
+    @Override
+    public void setArrow(Arrow arrow, boolean pressed) {
+        this.model.setArrow(arrow, pressed);
     }
 }

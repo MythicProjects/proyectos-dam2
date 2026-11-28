@@ -28,6 +28,7 @@ final class ControlPanel extends JPanel {
     void addSlider(String label, int min, int max, int value, IntConsumer onChange) {
         JLabel text = new JLabel(label + ": " + value);
         JSlider slider = new JSlider(min, max, value);
+        slider.setFocusable(false);         // the arrow keys stay on the canvas
         slider.addChangeListener(e -> {
             text.setText(label + ": " + slider.getValue());
             onChange.accept(slider.getValue());

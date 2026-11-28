@@ -13,6 +13,7 @@ final class SpriteAnimation implements Runnable {
     // Written by one thread, read by another
     private volatile int frameIndex;
     private volatile int fps;
+    private volatile boolean playing;
 
     SpriteAnimation(BufferedImage[] frames, int fps) {
         this.frames = frames;
@@ -25,7 +26,7 @@ final class SpriteAnimation implements Runnable {
         thread.start();
     }
 
-    /** Wait one frame, show the next one, repeat. */
+    /** Wait one frame, show the next one if playing, repeat. */
     @Override
     public void run() {
         while (true) {
@@ -34,8 +35,22 @@ final class SpriteAnimation implements Runnable {
             } catch (InterruptedException e) {
                 return;
             }
+            advance();
+        }
+    }
+
+    private synchronized void advance() {
+        if (this.playing) {
             this.frameIndex = (this.frameIndex + 1) % this.frames.length;   // loops back to 0
         }
+    }
+
+    void play() { this.playing = true; }
+    void pause() { this.playing = false; }
+
+    synchronized void stop() {
+        this.playing = false;
+        this.frameIndex = 0;
     }
 
     BufferedImage frame() { return this.frames[this.frameIndex]; }

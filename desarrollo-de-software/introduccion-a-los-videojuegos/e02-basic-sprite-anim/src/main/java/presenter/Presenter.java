@@ -30,6 +30,25 @@ public final class Presenter implements IPresenter {
     public void start() {
         this.model.start();
         this.view.start();
+        play();
+    }
+
+    @Override
+    public void play() {
+        this.model.play();
+        this.view.playAnimations();
+    }
+
+    @Override
+    public void pause() {
+        this.model.pause();
+        this.view.pauseAnimations();
+    }
+
+    @Override
+    public void stop() {
+        this.model.stop();
+        this.view.stopAnimations();
     }
 
     @Override public EntityType entityType(int entityId) { return this.model.entityType(entityId); }

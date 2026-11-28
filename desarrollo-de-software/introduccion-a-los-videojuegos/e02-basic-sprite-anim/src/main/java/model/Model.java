@@ -15,9 +15,12 @@ public class Model implements IModel {
 
     private static final long MOVE_STEP_MS = 10;
 
+    private enum State { RUNNING, PAUSED, STOPPED }
+
     private final double worldWidth;
     private final double worldHeight;
     private final List<Entity> entities = new CopyOnWriteArrayList<>();
+    private volatile State state = State.STOPPED;
 
     public Model(double worldWidth, double worldHeight) {
         if (worldWidth <= 0 || worldHeight <= 0) {
@@ -52,7 +55,30 @@ public class Model implements IModel {
         }
     }
 
-    /** Movement loop: the step depends on the time really elapsed, not on the number of turns. */
+    @Override
+    public void play() {
+        this.state = State.RUNNING;
+    }
+
+    @Override
+    public void pause() {
+        if (this.state == State.RUNNING) {
+            this.state = State.PAUSED;
+        }
+    }
+
+    @Override
+    public void stop() {
+        this.state = State.STOPPED;
+        for (Entity entity : this.entities) {
+            entity.reset();
+        }
+    }
+
+    /**
+     * Movement loop: the step depends on the time really elapsed, not on the number of turns.
+     * The clock keeps running while paused, so resuming never jumps.
+     */
     private void move(Entity entity) {
         long last = System.nanoTime();
         while (true) {
@@ -64,8 +90,10 @@ public class Model implements IModel {
             long now = System.nanoTime();
             double seconds = (now - last) / 1e9;
             last = now;
-            synchronized (entity) {
-                entity.update(seconds);
+            synchronized (entity) {             // stop() cannot reset it in the middle of a step
+                if (this.state == State.RUNNING) {
+                    entity.update(seconds);
+                }
             }
         }
     }

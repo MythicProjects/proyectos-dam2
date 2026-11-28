@@ -5,6 +5,7 @@ import java.util.function.IntConsumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
@@ -22,6 +23,14 @@ final class ControlPanel extends JPanel {
         title.setBorder(BorderFactory.createEmptyBorder(10, 0, 2, 0));
         title.setAlignmentX(Component.LEFT_ALIGNMENT);
         add(title);
+    }
+
+    void addButton(String label, Runnable onClick) {
+        JButton button = new JButton(label);
+        button.setFocusable(false);         // the arrow keys stay on the canvas
+        button.addActionListener(e -> onClick.run());
+        button.setAlignmentX(Component.LEFT_ALIGNMENT);
+        add(button);
     }
 
     /** Adds "label: value" and a slider; every change is passed to onChange. */

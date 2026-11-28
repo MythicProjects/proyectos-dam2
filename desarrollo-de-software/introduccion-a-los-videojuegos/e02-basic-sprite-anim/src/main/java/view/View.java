@@ -62,6 +62,27 @@ public class View implements IView {
         SwingUtilities.invokeLater(this::buildWindow);  // Swing components are built on Swing's thread
     }
 
+    @Override
+    public void playAnimations() {
+        for (EntityRenderable renderable : this.renderables) {
+            renderable.play();
+        }
+    }
+
+    @Override
+    public void pauseAnimations() {
+        for (EntityRenderable renderable : this.renderables) {
+            renderable.pause();
+        }
+    }
+
+    @Override
+    public void stopAnimations() {
+        for (EntityRenderable renderable : this.renderables) {
+            renderable.stop();
+        }
+    }
+
     private void buildWindow() {
         Canvas canvas = new Canvas(this.renderables, this.width, this.height);
         Keyboard keyboard = new Keyboard(this.presenter);
@@ -117,6 +138,9 @@ public class View implements IView {
     }
 
     private void buildControls(ControlPanel controls) {
+        controls.addButton("Play", this.presenter::play);
+        controls.addButton("Pause", this.presenter::pause);
+        controls.addButton("Stop", this.presenter::stop);
         controls.addTitle("Render");
         controls.addSlider("fps", 1, 120, this.renderFps, fps -> this.renderFps = fps);
 

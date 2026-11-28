@@ -28,6 +28,10 @@ final class EntityRenderable {
     int animationFps() { return this.animation.fps(); }
     EntityStateDTO state() { return this.state; }
 
+    void play() { this.animation.play(); }
+    void pause() { this.animation.pause(); }
+    void stop() { this.animation.stop(); }
+
     void setAnimationFps(int fps) { this.animation.setFps(fps); }
     void setState(EntityStateDTO state) { this.state = state; }
 }

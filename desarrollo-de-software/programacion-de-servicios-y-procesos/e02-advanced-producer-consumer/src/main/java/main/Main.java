@@ -1,10 +1,9 @@
 package main;
 
-import javax.swing.SwingUtilities;
-
 import contract.IModel;
 import contract.IPresenter;
 import contract.IView;
+import javax.swing.SwingUtilities;
 import model.Model;
 import presenter.Presenter;
 import view.View;

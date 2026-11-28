@@ -4,6 +4,7 @@ import model.Model;
 import view.View;
 
 final class Level {
+    public static final String[] ASSETS = { "gold", "npc1", "npc2", "npc3", "npc4", "npc5", "npc6" };
 
     private static final int TILE = Model.TILE_SIZE;
 

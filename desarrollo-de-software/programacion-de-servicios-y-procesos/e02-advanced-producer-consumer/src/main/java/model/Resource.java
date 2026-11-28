@@ -4,7 +4,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 public class Resource {
-    private final int capacity;
+    private int capacity;
     private final Deque<Integer> units = new ArrayDeque<>();
     private final int[] countByProduct;
 
@@ -47,6 +47,11 @@ public class Resource {
         java.util.Arrays.fill(countByProduct, 0);
         totalProduced = 0;
         totalConsumed = 0;
+        notifyAll();
+    }
+
+    public synchronized void setCapacity(int capacity) {
+        this.capacity = capacity;
         notifyAll();
     }
 

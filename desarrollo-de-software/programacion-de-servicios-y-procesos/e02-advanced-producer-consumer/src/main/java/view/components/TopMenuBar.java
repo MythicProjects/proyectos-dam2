@@ -1,6 +1,7 @@
 package view.components;
 
 import java.awt.Dimension;
+import java.util.function.Consumer;
 import javax.swing.Box;
 import javax.swing.ButtonGroup;
 import javax.swing.JLabel;
@@ -8,12 +9,9 @@ import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JRadioButtonMenuItem;
-
 import view.theme.Icons;
 import view.theme.Theme;
 import view.theme.Themed;
-
-import java.util.function.Consumer;
 
 public class TopMenuBar extends JMenuBar implements Themed{
     private final JMenu factoryMenu = new JMenu("Factory");
@@ -23,6 +21,7 @@ public class TopMenuBar extends JMenuBar implements Themed{
     private final JMenu themeMenu = new JMenu("Theme");
 
     private final JMenuItem newGameItem = new JMenuItem("New game");
+    private final JMenuItem settingsItem = new JMenuItem("Settings...");
     private final JMenuItem exitItem = new JMenuItem("Exit");
     private final JMenuItem playItem = new JMenuItem("Play");
     private final JMenuItem pausItem = new JMenuItem("Pause");
@@ -44,6 +43,7 @@ public class TopMenuBar extends JMenuBar implements Themed{
         factoryMenu.setIcon(Icons.FACTORY);
 
         filMenu.add(newGameItem);
+        factoryMenu.add(settingsItem);
         filMenu.addSeparator();
         filMenu.add(exitItem);
 
@@ -113,6 +113,10 @@ public class TopMenuBar extends JMenuBar implements Themed{
     // ------------------------------------------------------------------
     public void onNewGame(Runnable action){
         newGameItem.addActionListener(e -> action.run());
+    }
+
+    public void onSettings(Runnable action) {
+        settingsItem.addActionListener(e -> action.run());
     }
 
     public void onExit(Runnable action){

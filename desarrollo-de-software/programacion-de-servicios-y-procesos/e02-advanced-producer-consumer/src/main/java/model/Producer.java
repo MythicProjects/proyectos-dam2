@@ -3,6 +3,7 @@ package model;
 public class Producer extends Thread{
     private static final long TICK_MS = 50;
     private static final double UPGRADE_FACTOR = 0.8;
+    public static final int MAX_LEVEL = 20;
 
     private final int slot;
     private final double baseCycleSeconds;
@@ -57,7 +58,13 @@ public class Producer extends Thread{
     // ------------------------------------------------------------------
     // --- EDT (player) calls this function
     public void upgrade() {
-        level++;
+        if (level < MAX_LEVEL) {
+            level++;
+        }
+    }
+
+    public boolean isMaxLevel() {
+        return level >= MAX_LEVEL;
     }
 
     public double getCycleSeconds(){

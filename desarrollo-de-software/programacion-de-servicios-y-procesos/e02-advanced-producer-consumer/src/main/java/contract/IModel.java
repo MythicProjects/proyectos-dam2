@@ -1,8 +1,8 @@
 package contract;
 
 import java.util.List;
-
 import model.Consumer;
+import model.GameRules;
 import model.Producer;
 import model.Product;
 import model.Resource;
@@ -30,6 +30,8 @@ public interface IModel {
     // ------------------------------------------------------------------
     // Game state
     // ------------------------------------------------------------------
+    GameRules getRules();
+    void setRules(GameRules rules);
     int getMoney();
     int getDay();
     int getQueue();

@@ -1,18 +1,12 @@
-import ImagePickerScreen from "@/components/ImagePickerScreen";
-import { StyleSheet, View } from "react-native";
+import GalleryScreen from "@/screens/GalleryScreen";
+import { Stack } from "expo-router";
 
+// Expo Router entry route: plays the role of App.tsx and renders GalleryScreen.
 export default function Index() {
 	return (
-		<View style={styles.container}>
-			<ImagePickerScreen />
-		</View>
+		<>
+			<Stack.Screen options={{ title: "Gallery" }} />
+			<GalleryScreen />
+		</>
 	);
 }
-
-const styles = StyleSheet.create({
-	container: {
-		flex: 1,
-		alignItems: "center",
-		justifyContent: "center",
-	},
-});

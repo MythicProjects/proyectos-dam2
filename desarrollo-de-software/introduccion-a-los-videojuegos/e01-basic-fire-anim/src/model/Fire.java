@@ -3,9 +3,9 @@ package model;
 import java.util.Random;
 
 public class Fire {
-    private final int sparksPercentage = 40;
-    private final int coolPointsPercentage = 30;
-    private final int randomizer = 1;
+    private int sparksPercentage = 40;
+    private int coolPointsPercentage = 30;
+    private int randomizer = 2;
 
     private final int width;
     private final int height;
@@ -48,9 +48,18 @@ public class Fire {
                 int center = temperatures[y + 1][x];
                 int right = temperatures[y + 1][Math.min(x + 1, width - 1)];
 
-                int t = (actual + left + right + center) / 4 - random.nextInt(2 + 1);
+                int t = (actual + left + right + center) / 4 - random.nextInt(randomizer + 1);
 
                 temperatures[y][x] = Math.max(t, 0);
+            }
+        }
+    }
+
+    // Pone todo el fuego a 0 (negro) -> se usa al pulsar Stop
+    public void clear(){
+        for(int y = 0; y < height; y++){
+            for(int x = 0; x < width; x++){
+                temperatures[y][x] = 0;
             }
         }
     }
@@ -58,4 +67,13 @@ public class Fire {
     public int[][] getTemperature(){ return temperatures; }
     public int getWidth() { return width; }
     public int getHeight() { return height; }
+
+    // Variables del fuego que se pueden cambiar desde el data panel
+    public int getSparksPercentage() { return sparksPercentage; }
+    public int getCoolPointsPercentage() { return coolPointsPercentage; }
+    public int getRandomizer() { return randomizer; }
+
+    public void setSparksPercentage(int p) { this.sparksPercentage = p; }
+    public void setCoolPointsPercentage(int p) { this.coolPointsPercentage = p; }
+    public void setRandomizer(int r) { this.randomizer = r; }
 }

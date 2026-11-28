@@ -1,13 +1,13 @@
 package presenter;
 
-import java.util.ArrayList;
-import java.util.List;
-import javax.swing.Timer;
-
 import contract.IModel;
 import contract.IPresenter;
 import contract.IView;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.Timer;
 import model.Consumer;
+import model.GameRules;
 import model.Producer;
 import model.Product;
 import view.dto.ActionsVM;
@@ -17,6 +17,7 @@ import view.dto.HistogramVM;
 import view.dto.ProducerSlotVM;
 import view.dto.ProductVM;
 import view.dto.PromoVM;
+import view.dto.SettingsVM;
 import view.dto.StatsVM;
 
 public class Presenter implements IPresenter {
@@ -55,6 +56,40 @@ public class Presenter implements IPresenter {
     public void onNewGame() {
         model.newGame();
         view.render(buildSnapshot());
+    }
+        @Override
+    public void onOpenSettings() {
+        model.pause();
+        view.showSettings(toSettingsVM(model.getRules()));
+        model.play();
+    }
+
+    @Override
+    public void onApplySettings(SettingsVM s) {
+        if (s.minEatSeconds() > s.maxEatSeconds()) {
+            view.showMessage("Min eat time is greater than max eat time.");
+            return;
+        }
+        model.setRules(toRules(s));
+        model.newGame();
+    }
+
+    private static SettingsVM toSettingsVM(GameRules r) {
+        return new SettingsVM(
+                r.initialMoney(), r.capacity(), r.maxQueue(),
+                r.producerCycleSeconds(), r.minEatSeconds(), r.maxEatSeconds(),
+                r.arrivalSeconds(), r.daySeconds(), r.dayGrowth(),
+                r.producerPrice(), r.upgradePrice(), r.unlockPrice(),
+                r.promoPrice(), r.promoSeconds(), r.promoMultiplier());
+    }
+
+    private static GameRules toRules(SettingsVM s) {
+        return new GameRules(
+                s.initialMoney(), s.capacity(), s.maxQueue(),
+                s.producerCycleSeconds(), s.minEatSeconds(), s.maxEatSeconds(),
+                s.arrivalSeconds(), s.daySeconds(), s.dayGrowth(),
+                s.producerPrice(), s.upgradePrice(), s.unlockPrice(),
+                s.promoPrice(), s.promoSeconds(), s.promoMultiplier());
     }
 
     // ------------------------------------------------------------------
@@ -171,7 +206,7 @@ public class Presenter implements IPresenter {
             Producer p = producers.get(i);
             if (p == null) {
                 freeSlot = true;
-            } else if (p.getLevel() < lowestLevel) {
+            } else if (!p.isMaxLevel() && p.getLevel() < lowestLevel) {
                 lowestLevel = p.getLevel();
                 upgradeSlot = i;
             }

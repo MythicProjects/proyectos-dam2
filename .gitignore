@@ -45,3 +45,8 @@ local.properties
 *.ot[tspg]
 *.fod[tspg]
 .~lock.*#
+
+# Claude Code
+.claude/
+CLAUDE.md
+CLAUDE.local.md

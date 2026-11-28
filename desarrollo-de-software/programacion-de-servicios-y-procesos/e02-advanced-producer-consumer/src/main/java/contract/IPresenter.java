@@ -1,4 +1,5 @@
 package contract;
+import view.dto.SettingsVM;
 
 public interface IPresenter {
     // ------------------------------------------------------------------
@@ -7,7 +8,8 @@ public interface IPresenter {
     void start();
     void stop();
     void onNewGame();
-
+    void onOpenSettings();
+    void onApplySettings(SettingsVM settings);
     // ------------------------------------------------------------------
     // Simulation controls
     // ------------------------------------------------------------------

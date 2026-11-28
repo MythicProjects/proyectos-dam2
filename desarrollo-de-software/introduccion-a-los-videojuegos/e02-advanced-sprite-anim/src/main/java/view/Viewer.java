@@ -5,6 +5,7 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
 import java.awt.image.BufferedImage;
 import java.util.List;
 
@@ -52,12 +53,15 @@ final class Viewer extends JPanel {
                 continue;
             }
             BufferedImage image = renderable.currentFrame();
-            int x = (int) state.x() * this.scale;
-            int y = (int) state.y() * this.scale;
+            int x = (int) Math.round(state.x() * this.scale);
+            int y = (int) Math.round(state.y() * this.scale);
+
             g2.drawImage(image, x, y,
                     image.getWidth() * renderable.scale(), image.getHeight() * renderable.scale(), null);
             g2.setColor(Color.MAGENTA);
             g2.drawString(renderable.fps() + " fps", x, y - 4);
         }
+
+        Toolkit.getDefaultToolkit().sync();
     }
 }

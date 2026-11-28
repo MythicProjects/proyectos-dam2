@@ -1,39 +1,20 @@
 package model;
 
+import contract.IModel;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
-import contract.IModel;
-
 public class Model implements IModel{
     // ------------------------------------------------------------------
     // Game rules
     // ------------------------------------------------------------------
+    private volatile GameRules rules = GameRules.DEFAULTS;
     private static final int SLOTS = 8;
     private static final int SEATS = 32;
-    private static final int MAX_QUEUE = 20;
-    private static final int CAPACITY = 200;
-    private static final int INITIAL_MONEY = 100;
-
-    private static final double PRODUCER_CYCLE_SECONDS = 3.0;
-    private static final double MIN_EAT_SECONDS = 2.0;
-    private static final double MAX_EAT_SECONDS = 5.0;
-    private static final double ARRIVAL_SECONDS = 2.0;
-    private static final double DAY_GROWTH = 0.10;
-    private static final double DAY_SECONDS = 10.0;
-
-    private static final int PRODUCER_PRICE = 100;
-    private static final int UPGRADE_PRICE = 50;
-    private static final int UNLOCK_PRICE = 200;
-    private static final int PROMO_PRICE = 300;
-    private static final int PROMO_SECONDS = 30;
-    private static final double PROMO_MULTIPLIER = 1.5;
-
     private static final long TICK_MS = 100;
     private static final long JOIN_MS = 500;
-
     // ------------------------------------------------------------------
     // Shared state
     // ------------------------------------------------------------------
@@ -44,11 +25,12 @@ public class Model implements IModel{
             new Product(3, "Apple pie", 30, 60, false),
             new Product(4, "Sushi", 60, 120, false),
             new Product(5, "Truffle", 120, 250, false));
+    
+    private final Wallet wallet = new Wallet(rules.initialMoney());
+    private final Resource resource = new Resource(rules.capacity(), products.size());
 
     private final Clock clock = new Clock();
-    private final Wallet wallet = new Wallet(INITIAL_MONEY);
     private final OrderList orders = new OrderList();
-    private final Resource resource = new Resource(CAPACITY, products.size());
 
     private final Producer[] slots = new Producer[SLOTS];
     private final Consumer[] seats = new Consumer[SEATS];
@@ -95,7 +77,8 @@ public class Model implements IModel{
 
         orders.clear();
         resource.clear();
-        wallet.reset(INITIAL_MONEY);
+        resource.setCapacity(rules.capacity());
+        wallet.reset(rules.initialMoney());
         for (Product product : products) {
             product.reset();
         }
@@ -165,7 +148,7 @@ public class Model implements IModel{
 
                 arrivalTimer -= dt;
                 if (arrivalTimer <= 0){
-                    if (queue < MAX_QUEUE) queue ++;
+                    if (queue < rules.maxQueue()) queue ++;
                     arrivalTimer = nextArrival();
                 }
 
@@ -177,8 +160,8 @@ public class Model implements IModel{
                 }
 
                 dayTimer += dt;
-                if (dayTimer >= DAY_SECONDS){
-                    dayTimer -= DAY_SECONDS;
+                if (dayTimer >= rules.daySeconds()){
+                    dayTimer -= rules.daySeconds();
                     day++;
                 }
 
@@ -200,9 +183,9 @@ public class Model implements IModel{
     }
 
     private double nextArrival() {
-        double demand = producerCount * (1 + DAY_GROWTH * (day - 1));
-        if (promoSecondsLeft > 0) demand *= PROMO_MULTIPLIER;
-        double average = ARRIVAL_SECONDS / Math.max(1, demand);
+        double demand = producerCount * (1 + rules.dayGrowth() * (day - 1));
+        if (promoSecondsLeft > 0) demand *= rules.promoMultiplier();
+        double average = rules.arrivalSeconds() / Math.max(1, demand);
         return average * (0.5 + random.nextDouble());
     }
 
@@ -213,7 +196,7 @@ public class Model implements IModel{
                     seats[i] = null;
                 }
                 if (seats[i] == null && queue > 0){
-                    double eatSeconds = MIN_EAT_SECONDS + random.nextDouble() * (MAX_EAT_SECONDS - MIN_EAT_SECONDS);
+                    double eatSeconds = rules.minEatSeconds() + random.nextDouble() * (rules.maxEatSeconds() - rules.minEatSeconds());
                     seats[i] = new Consumer(i, eatSeconds, resource, products, wallet, clock);
                     seats[i].start();
                     queue--;
@@ -250,7 +233,7 @@ public class Model implements IModel{
 
     @Override
     public boolean upgradeProducer(int slot) {
-        if (slot < 0 || slot >= SLOTS || slots[slot] == null || !wallet.spend(getUpgradePrice(slot))) {
+        if (slot < 0 || slot >= SLOTS || slots[slot] == null || slots[slot].isMaxLevel() || !wallet.spend(getUpgradePrice(slot))) {
             return false;
         }
         slots[slot].upgrade();
@@ -270,12 +253,12 @@ public class Model implements IModel{
 
     @Override
     public boolean startPromo() {
-        if (promoSecondsLeft > 0 || !wallet.spend(PROMO_PRICE)) {
+        if (promoSecondsLeft > 0 || !wallet.spend(rules.promoPrice())) {
             return false;
         }
 
-        wallet.setMultiplier(PROMO_MULTIPLIER);
-        promoSecondsLeft = PROMO_SECONDS;
+        wallet.setMultiplier(rules.promoMultiplier());
+        promoSecondsLeft = rules.promoSeconds();
         return true;
     }
 
@@ -283,7 +266,7 @@ public class Model implements IModel{
     // Slots and products helpers
     // ------------------------------------------------------------------
     private void openProducer(int slot) {
-        slots[slot] = new Producer(slot, PRODUCER_CYCLE_SECONDS, orders, resource, clock);
+        slots[slot] = new Producer(slot, rules.producerCycleSeconds(), orders, resource, clock);
         slots[slot].start();
         producerCount++;
     }
@@ -313,6 +296,13 @@ public class Model implements IModel{
     // ------------------------------------------------------------------
     // Game state
     // ------------------------------------------------------------------
+    @Override 
+    public GameRules getRules(){
+        return rules;
+    }
+    public void setRules(GameRules rules){
+        this.rules = rules;
+    }
     @Override
     public int getMoney() {
         return wallet.getMoney();
@@ -377,24 +367,24 @@ public class Model implements IModel{
     // ------------------------------------------------------------------
     @Override
     public int getNewProducerPrice() {
-        return PRODUCER_PRICE * openProducers();
+        return rules.producerPrice() * openProducers();
     }
 
     @Override
     public int getUpgradePrice(int slot) {
         Producer producer = slots[slot];
-        return producer == null ? 0 : UPGRADE_PRICE * producer.getLevel();
+        return producer == null ? 0 : rules.upgradePrice() * producer.getLevel();
     }
 
     @Override
     public int getUnlockPrice() {
         Product next = nextLockedProduct();
-        return next == null ? 0 : UNLOCK_PRICE * next.getId();
+        return next == null ? 0 : rules.unlockPrice() * next.getId();
     }
 
     @Override
     public int getPromoPrice() {
-        return PROMO_PRICE;
+        return rules.promoPrice();
     }
 
     @Override
@@ -404,6 +394,6 @@ public class Model implements IModel{
 
     @Override
     public int getPromoDuration() {
-        return PROMO_SECONDS;
+        return rules.promoSeconds();
     }
 }

@@ -17,7 +17,7 @@ import contract.IView;
 public class View implements IView, Runnable {
 
     private static final String TITLE = "Sprite Renderer";
-    private static final int DEFAULT_RENDER_FPS = 60;
+    private static final int DEFAULT_RENDER_FPS = 72;   // divides a 144 Hz refresh exactly
     private static final int DEFAULT_SCALE = 3;
     private static final int DEFAULT_ANIMATION_FPS = 8;
 
@@ -46,8 +46,11 @@ public class View implements IView, Runnable {
     // ------------------------------------------------------------------
 
     // --- loads every sprite animation and the tileset once; Swing is built later, on its own thread
-    public View() {
-        for (String assetId : ASSET_IDS) {
+    public View(String... assetIds) {
+        if (assetIds.length == 0) {
+            throw new IllegalArgumentException("View needs at least one asset id");
+        }
+        for (String assetId : assetIds) {
             this.pool.loadAsset(assetId);
         }
         this.tiles = new SpriteSheet(TILESET_RESOURCE, TILESET_COLUMNS, TILESET_ROWS,
@@ -156,12 +159,13 @@ public class View implements IView, Runnable {
     // ------------------------------------------------------------------
 
     // --- render thread runs this loop: ask the presenter, update the renderables, repaint, wait
+    // --- frames are scheduled on a fixed clock so a late frame does not delay the next ones
     @Override
     public void run() {
         IPresenter current = this.presenter;
         Viewer panel = this.viewer;
+        long nextFrame = System.nanoTime();
         while (!Thread.currentThread().isInterrupted()) {
-            long frameStart = System.nanoTime();
             for (EntityStateDTO state : current.entityStates()) {
                 EntityRenderable renderable = this.renderables.get(state.entityId());
                 if (renderable == null) {
@@ -171,15 +175,17 @@ public class View implements IView, Runnable {
             }
             panel.repaint();
 
-            long frameNanos = 1_000_000_000L / this.renderFps;
-            long sleepMillis = (frameNanos - (System.nanoTime() - frameStart)) / 1_000_000;
-            if (sleepMillis > 0) {
+            nextFrame += 1_000_000_000L / this.renderFps;
+            long waitNanos = nextFrame - System.nanoTime();
+            if (waitNanos > 0) {
                 try {
-                    Thread.sleep(sleepMillis);
+                    Thread.sleep(waitNanos / 1_000_000, (int) (waitNanos % 1_000_000));
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     return;
                 }
+            } else {
+                nextFrame = System.nanoTime();
             }
         }
     }

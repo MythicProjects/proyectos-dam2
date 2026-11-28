@@ -36,8 +36,8 @@ Al perder el foco se sueltan todas las teclas. Al chocar el jugador contra un ti
 
 | Slider | Rango | Dónde actúa |
 |---|---|---|
-| **Render** (fps) | límites de fps del presenter (1–60) | Vista: frecuencia del hilo `Render`. |
-| **Player anim** (fps) | límites de fps del presenter (1–60) | Vista: fps de la animación de caminar del jugador. |
+| **Render** (fps) | límites de fps del presenter (1–144) | Vista: frecuencia del hilo `Render`. |
+| **Player anim** (fps) | límites de fps del presenter (1–144) | Vista: fps de la animación de caminar del jugador. |
 | **Player walk** (px/s) | límites de velocidad del presenter (16–160) | Modelo, por vista → presenter → modelo. El presenter recorta el valor a sus límites. |
 
 Los fps de animación y la escala son datos de la vista; la velocidad de movimiento es un dato del modelo.

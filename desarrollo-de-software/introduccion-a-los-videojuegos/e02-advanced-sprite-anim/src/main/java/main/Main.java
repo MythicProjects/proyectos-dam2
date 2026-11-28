@@ -13,15 +13,16 @@ public class Main {
     // ------------------------------------------------------------------
 
     public static void main(String[] args) {
-        FlatDarkFlatIJTheme.setup();
+        FlatDarkFlatIJTheme.setup(); // Es el tema
 
+        // app ------
         Model model = new Model();
-        View view = new View();
-        view.setRenderFps(60);
+        View view = new View(Level.ASSETS);
+        view.setRenderFps(72);
         Level.populate(model, view);
 
         Presenter presenter = new Presenter(model, view);
-        presenter.setFpsLimits(1, 60);
+        presenter.setFpsLimits(1, 144);
 
         presenter.start();
     }

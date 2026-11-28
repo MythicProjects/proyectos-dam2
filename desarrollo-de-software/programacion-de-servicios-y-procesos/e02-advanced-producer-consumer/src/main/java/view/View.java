@@ -1,26 +1,29 @@
 package view;
 
+import contract.IPresenter;
+import contract.IView;
 import java.awt.BorderLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
-
-import contract.IPresenter;
-import contract.IView;
 import view.components.DesktopPanel;
+import view.components.SettingsDialog;
 import view.components.TopMenuBar;
 import view.dto.GameSnapshot;
+import view.dto.SettingsVM;
 import view.theme.Theme;
 
 public class View extends JFrame implements IView {
     private final TopMenuBar menuBar;
     private final DesktopPanel desktop;
     private IPresenter presenter;
+    private final SettingsDialog settingsDialog;
 
     public View() {
         super("Resource Factory");
         menuBar = new TopMenuBar();
+        settingsDialog = new SettingsDialog(this);
         desktop = new DesktopPanel();
 
         setJMenuBar(menuBar);
@@ -40,7 +43,7 @@ public class View extends JFrame implements IView {
     @Override
     public void setPresenter(IPresenter presenter) {
         this.presenter = presenter;
-
+        
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
@@ -48,7 +51,9 @@ public class View extends JFrame implements IView {
             }
         });
         menuBar.onNewGame(presenter::onNewGame);
-
+        menuBar.onSettings(presenter::onOpenSettings);
+        settingsDialog.onApply(presenter::onApplySettings);
+        
         menuBar.onPlay(presenter::onPlay);
         menuBar.onPause(presenter::onPause);
         menuBar.onFastForward(presenter::onFastForward);
@@ -87,6 +92,11 @@ public class View extends JFrame implements IView {
         JOptionPane.showMessageDialog(this, text);
     }
 
+    @Override
+    public void showSettings(SettingsVM settings) {
+        settingsDialog.open(settings);
+    }
+
     // ------------------------------------------------------------------
     // Theme
     // ------------------------------------------------------------------
@@ -94,6 +104,7 @@ public class View extends JFrame implements IView {
     public void applyTheme(Theme theme) {
         menuBar.applyTheme(theme);
         desktop.applyTheme(theme);
+        settingsDialog.applyTheme(theme);
         repaint();
     }
 }

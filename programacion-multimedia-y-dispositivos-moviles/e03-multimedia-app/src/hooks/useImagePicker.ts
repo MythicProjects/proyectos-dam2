@@ -1,34 +1,32 @@
-import type { GalleryImage } from "@/types/media";
-import { toGalleryImage } from "@/utils/media";
+import type { MediaItem } from "@/types/media";
+import { fromPickedAsset } from "@/utils/media";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { Alert } from "react-native";
 
+// ─── Types ───────────────────────────────────────────────────────────────────
 type Options = {
-	/** Receives the newly picked images, already converted to GalleryImage. */
-	onImages: (images: GalleryImage[]) => void;
+	onItems: (items: MediaItem[]) => void;
 };
 
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 function toErrorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : "Unknown error";
 }
 
-/**
- * The only module that depends on expo-image-picker. Handles permissions,
- * launching the library/camera and the three non-success outcomes:
- * canceled, permission denied and exception.
- */
-export function useImagePicker({ onImages }: Options) {
+export function useImagePicker({ onItems }: Options) {
+	// ─── State ───────────────────────────────────────────────────────────────────
 	const [message, setMessage] = useState<string | null>(null);
 
+	// ─── Actions ─────────────────────────────────────────────────────────────────
 	function handleResult(result: ImagePicker.ImagePickerResult) {
 		if (result.canceled) {
-			setMessage("No image selected");
+			setMessage("Nothing selected");
 			return;
 		}
 
 		if (result.assets.length > 0) {
-			onImages(result.assets.map((asset) => toGalleryImage(asset)));
+			onItems(result.assets.map(fromPickedAsset));
 			setMessage(null);
 		}
 	}
@@ -44,7 +42,7 @@ export function useImagePicker({ onImages }: Options) {
 			}
 
 			const result = await ImagePicker.launchImageLibraryAsync({
-				mediaTypes: ["images"],
+				mediaTypes: ["images", "videos"],
 				allowsMultipleSelection: true,
 				selectionLimit: 3,
 				quality: 1,
@@ -58,29 +56,10 @@ export function useImagePicker({ onImages }: Options) {
 		}
 	}
 
-	async function takePhoto() {
-		try {
-			const permission = await ImagePicker.requestCameraPermissionsAsync();
-
-			if (!permission.granted) {
-				setMessage("Camera permission denied. Enable it in Settings.");
-				Alert.alert("Permission denied", "You do not have access to the camera");
-				return;
-			}
-
-			const result = await ImagePicker.launchCameraAsync({ quality: 0.8 });
-
-			handleResult(result);
-		} catch (error) {
-			const errorMessage = toErrorMessage(error);
-			setMessage(`Camera error: ${errorMessage}`);
-			Alert.alert("Camera error", errorMessage);
-		}
-	}
-
 	function clearMessage() {
 		setMessage(null);
 	}
 
-	return { message, clearMessage, pickFromLibrary, takePhoto };
+	// ─── Return ──────────────────────────────────────────────────────────────────
+	return { message, clearMessage, pickFromLibrary };
 }

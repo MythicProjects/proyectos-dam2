@@ -1,36 +1,91 @@
+import AppText from "@/components/ui/AppText";
 import Button, { buttonSizes, iconSizes } from "@/components/ui/Button";
+import HardShadow from "@/components/ui/HardShadow";
 import { theme } from "@/theme";
-import { SymbolView } from "expo-symbols";
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 
+// ─── Types ───────────────────────────────────────────────────────────────────
 type Props = {
 	onPickLibrary: () => void;
-	onTakePhoto: () => void;
-	/** Extra bottom offset, e.g. the safe area inset. */
+	onOpenCamera: () => void;
+	onAddLink: () => void;
+	onOpenRecorder: () => void;
 	bottomInset?: number;
 };
 
+type Action = {
+	key: string;
+	label: string;
+	icon: SymbolViewProps["name"];
+	color: string;
+	run: () => void;
+};
+
+// ─── Constants ───────────────────────────────────────────────────────────────
 const DURATION_MS = 250;
 const FAB_SIZE = buttonSizes.lg;
+const FAB_SHADOW = theme.shadows.lg;
 const ACTION_SIZE = buttonSizes.md;
+const ACTION_SHADOW = theme.shadows.sm;
 const ACTION_SPACING = ACTION_SIZE + theme.spacing.lg;
 const EDGE_OFFSET = theme.spacing.xl;
+const ACTION_COUNT = 4;
+// Lines up the center of each action button with the center of the + button
+// (both wrappers include the room for their shadow).
+const ACTION_INSET = FAB_SHADOW + FAB_SIZE / 2 - (ACTION_SHADOW + ACTION_SIZE / 2);
+// Fixed width for each label + button row: an absolute child is otherwise limited to
+// the narrow container (the + button) and its content spills out to the right.
+const ACTION_ROW_WIDTH = 260;
 
-export default function AddMediaFab({ onPickLibrary, onTakePhoto, bottomInset = 0 }: Props) {
+// ─── Component ───────────────────────────────────────────────────────────────
+export default function AddMediaFab({ onPickLibrary, onOpenCamera, onAddLink, onOpenRecorder, bottomInset = 0 }: Props) {
+	// ─── State ───────────────────────────────────────────────────────────────────
 	const [open, setOpen] = useState(false);
-	// 0 = collapsed, 1 = expanded. One value drives every animated property.
 	const progress = useRef(new Animated.Value(0)).current;
 	const animation = useRef<Animated.CompositeAnimation | null>(null);
 
-	// Cleanup: stop any running animation when the component unmounts.
+	// ─── Derived values ──────────────────────────────────────────────────────────
+	// Top to bottom, in the order they appear above the + button.
+	const actions: Action[] = [
+		{
+			key: "library",
+			label: "Add from gallery",
+			icon: { ios: "photo.on.rectangle", android: "photo_library", web: "photo_library" },
+			color: theme.colors.aqua,
+			run: onPickLibrary,
+		},
+		{
+			key: "link",
+			label: "Add link",
+			icon: { ios: "link", android: "link", web: "link" },
+			color: theme.colors.peach,
+			run: onAddLink,
+		},
+		{
+			key: "camera",
+			label: "Camera",
+			icon: { ios: "camera", android: "photo_camera", web: "photo_camera" },
+			color: theme.colors.teal,
+			run: onOpenCamera,
+		},
+		{
+			key: "recorder",
+			label: "Record voice",
+			icon: { ios: "mic", android: "mic", web: "mic" },
+			color: theme.colors.orange,
+			run: onOpenRecorder,
+		},
+	];
+
+	// ─── Effects ─────────────────────────────────────────────────────────────────
 	useEffect(() => {
 		return () => animation.current?.stop();
 	}, []);
 
+	// ─── Handlers ────────────────────────────────────────────────────────────────
 	function animateTo(nextOpen: boolean) {
-		// Interrupt a running animation so a fast double tap reverses smoothly
-		// from the current value instead of jumping.
 		animation.current?.stop();
 		setOpen(nextOpen);
 
@@ -51,96 +106,108 @@ export default function AddMediaFab({ onPickLibrary, onTakePhoto, bottomInset = 
 		action();
 	}
 
-	// `progress` is a stable Animated.Value created once by useRef; interpolate
-	// only builds a native-driven node and never reads the current number, so
-	// it is safe in render. The React Compiler rule cannot know that.
+	// ─── Animated values ─────────────────────────────────────────────────────────
 	/* eslint-disable react-hooks/refs */
+	const backdropOpacity = progress.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
+	// 45° turns the + into an ✕.
 	const rotate = progress.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "45deg"] });
 	const opacity = progress.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 1, 1] });
 	const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] });
-	const libraryY = progress.interpolate({ inputRange: [0, 1], outputRange: [0, -ACTION_SPACING * 2] });
-	const cameraY = progress.interpolate({ inputRange: [0, 1], outputRange: [0, -ACTION_SPACING] });
+	// The first action travels furthest up, the last one sits just above the + button.
+	const actionY = actions.map((_, index) =>
+		progress.interpolate({ inputRange: [0, 1], outputRange: [0, -ACTION_SPACING * (ACTION_COUNT - index)] }),
+	);
 	/* eslint-enable react-hooks/refs */
 
+	// ─── Render ──────────────────────────────────────────────────────────────────
 	return (
-		<View style={[styles.container, { bottom: EDGE_OFFSET + bottomInset }]} pointerEvents="box-none">
-			<Animated.View
-				style={[styles.action, { opacity, transform: [{ translateY: libraryY }, { scale }] }]}
-				pointerEvents={open ? "auto" : "none"}
-			>
-				<Button
-					shape="circle"
-					size="md"
-					onPress={() => runAction(onPickLibrary)}
-					accessibilityLabel="Pick from library"
-					icon={
-						<SymbolView
-							name={{ ios: "photo.on.rectangle", android: "photo_library", web: "photo_library" }}
-							size={iconSizes.md}
-							tintColor={theme.colors.textPrimary}
-						/>
-					}
-				/>
+		<>
+			{/* Ink backdrop over the whole screen (fades with the menu); tapping it closes the menu */}
+			<Animated.View style={[StyleSheet.absoluteFill, styles.overlay, { opacity: backdropOpacity }]} pointerEvents={open ? "auto" : "none"}>
+				<Pressable style={StyleSheet.absoluteFill} onPress={() => animateTo(false)} accessibilityLabel="Close add menu" />
 			</Animated.View>
 
-			<Animated.View
-				style={[styles.action, { opacity, transform: [{ translateY: cameraY }, { scale }] }]}
-				pointerEvents={open ? "auto" : "none"}
-			>
-				<Button
-					shape="circle"
-					size="md"
-					onPress={() => runAction(onTakePhoto)}
-					accessibilityLabel="Take a photo"
-					icon={
-						<SymbolView
-							name={{ ios: "camera", android: "photo_camera", web: "photo_camera" }}
-							size={iconSizes.md}
-							tintColor={theme.colors.textPrimary}
-						/>
-					}
-				/>
-			</Animated.View>
-
-			<Button
-				variant="accent"
-				shape="circle"
-				size="lg"
-				elevation="floating"
-				onPress={() => animateTo(!open)}
-				accessibilityLabel={open ? "Close add menu" : "Add media"}
-				accessibilityState={{ expanded: open }}
-				icon={
-					<Animated.View style={{ transform: [{ rotate }] }}>
-						<SymbolView
-							name={{ ios: "plus", android: "add", web: "add" }}
-							size={iconSizes.lg}
-							tintColor={theme.colors.accentText}
+			{/* Floating add menu */}
+			<View style={[styles.container, { bottom: EDGE_OFFSET + bottomInset }]} pointerEvents="box-none">
+				{/* Menu actions (when open): label + square button with its own color */}
+				{actions.map((action, index) => (
+					<Animated.View
+						key={action.key}
+						style={[styles.action, { opacity, transform: [{ translateY: actionY[index] }, { scale }] }]}
+						pointerEvents={open ? "box-none" : "none"}
+					>
+						{/* Label (display only: Android ignores taps outside the parent's width) */}
+						<HardShadow offset={ACTION_SHADOW} radius={theme.radius.xs}>
+							<View style={styles.label} pointerEvents="none">
+								<AppText variant="label" numberOfLines={1}>
+									{action.label}
+								</AppText>
+							</View>
+						</HardShadow>
+						<Button
+							shape="square"
+							size="md"
+							color={action.color}
+							onPress={() => runAction(action.run)}
+							accessibilityLabel={action.label}
+							icon={<SymbolView name={action.icon} size={iconSizes.md} tintColor={theme.colors.ink} />}
 						/>
 					</Animated.View>
-				}
-			/>
-		</View>
+				))}
+
+				{/* Main + button: almost square, thick border, big shadow */}
+				<Button
+					variant="accent"
+					shape="square"
+					size="lg"
+					radius="lg"
+					shadow="lg"
+					thick
+					onPress={() => animateTo(!open)}
+					accessibilityLabel={open ? "Close add menu" : "Add media"}
+					accessibilityState={{ expanded: open }}
+					icon={
+						<Animated.View style={{ transform: [{ rotate }] }}>
+							<SymbolView name={{ ios: "plus", android: "add", web: "add" }} size={iconSizes.lg} tintColor={theme.colors.ink} />
+						</Animated.View>
+					}
+				/>
+			</View>
+		</>
 	);
 }
 
+// ─── Styles ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-	// Large enough to contain the expanded actions: Android does not deliver
-	// touches to children drawn outside their parent's bounds. "box-none"
-	// lets touches on the empty area reach the gallery underneath.
-	// Shadows may overflow it: they are drawn, just not touchable.
+	overlay: {
+		backgroundColor: theme.colors.overlay,
+	},
 	container: {
 		position: "absolute",
 		right: EDGE_OFFSET,
-		width: FAB_SIZE,
-		height: FAB_SIZE + ACTION_SPACING * 2,
+		width: FAB_SIZE + FAB_SHADOW,
+		// Tall enough to hold every open action: Android ignores touches outside the parent.
+		height: FAB_SIZE + FAB_SHADOW + ACTION_SPACING * ACTION_COUNT,
 		alignItems: "center",
 		justifyContent: "flex-end",
 	},
-	// Actions rest behind the FAB (centered on it) and slide up from it.
 	action: {
 		position: "absolute",
-		right: (FAB_SIZE - ACTION_SIZE) / 2,
-		bottom: (FAB_SIZE - ACTION_SIZE) / 2,
+		right: ACTION_INSET,
+		bottom: ACTION_INSET,
+		width: ACTION_ROW_WIDTH,
+		flexDirection: "row",
+		// Button on the right edge (above the +), label just to its left.
+		justifyContent: "flex-end",
+		alignItems: "center",
+		gap: theme.spacing.sm,
+	},
+	label: {
+		paddingHorizontal: theme.spacing.sm,
+		paddingVertical: theme.spacing.xs,
+		backgroundColor: theme.colors.background,
+		borderWidth: theme.borders.regular,
+		borderColor: theme.colors.ink,
+		borderRadius: theme.radius.xs,
 	},
 });

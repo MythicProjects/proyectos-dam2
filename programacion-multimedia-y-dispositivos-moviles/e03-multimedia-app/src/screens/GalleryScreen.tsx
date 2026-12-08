@@ -1,90 +1,181 @@
 import AddMediaFab from "@/components/AddMediaFab";
-import ImageDetailModal from "@/components/detail/ImageDetailModal";
 import EmptyGallery from "@/components/gallery/EmptyGallery";
 import MonthSection from "@/components/gallery/MonthSection";
+import SelectionBar from "@/components/gallery/SelectionBar";
+import AppHeader from "@/components/ui/AppHeader";
 import AppText from "@/components/ui/AppText";
-import AuroraBackground from "@/components/ui/AuroraBackground";
 import { buttonSizes } from "@/components/ui/Button";
 import Surface from "@/components/ui/Surface";
-import { useGallery } from "@/hooks/useGallery";
+import { useMediaLibrary } from "@/context/MediaLibraryContext";
 import { useImagePicker } from "@/hooks/useImagePicker";
+import { useSelection } from "@/hooks/useSelection";
+import ImageEditorScreen from "@/screens/ImageEditorScreen";
 import { theme } from "@/theme";
 import { groupByMonth } from "@/utils/groupByMonth";
-import { useHeaderHeight } from "expo-router/react-navigation";
-import { useMemo } from "react";
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { router } from "expo-router";
+import { useEffect, useMemo } from "react";
+import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+// ─── Constants ───────────────────────────────────────────────────────────────
 const PADDING = theme.spacing.md;
-const GAP = theme.spacing.xs;
-// Room for the FAB (its size plus its offset from the bottom edge, twice).
+// 8 px between cells, so each hard shadow stays visible.
+const GAP = theme.spacing.sm;
 const FAB_CLEARANCE = buttonSizes.lg + theme.spacing.xl * 2;
 
-/** Composition only: state lives in hooks, rendering in components. */
+// ─── Component ───────────────────────────────────────────────────────────────
 export default function GalleryScreen() {
+	// ─── State ───────────────────────────────────────────────────────────────────
 	const { width } = useWindowDimensions();
 	const insets = useSafeAreaInsets();
-	// The header is transparent and drawn over the screen: start below it.
-	const headerHeight = useHeaderHeight();
-	const gallery = useGallery();
-	const picker = useImagePicker({ onImages: gallery.addImages });
+	const library = useMediaLibrary();
+	const picker = useImagePicker({ onItems: library.addItems });
+	const selection = useSelection();
 
-	const months = useMemo(() => groupByMonth(gallery.images), [gallery.images]);
+	// ─── Derived values ──────────────────────────────────────────────────────────
+	const months = useMemo(() => groupByMonth(library.items), [library.items]);
 	const contentWidth = width - PADDING * 2;
+	const { isSelecting, clear } = selection;
 
+	// ─── Effects ─────────────────────────────────────────────────────────────────
+	useEffect(() => {
+		if (!isSelecting) return;
+		const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+			clear();
+			return true;
+		});
+		return () => subscription.remove();
+	}, [isSelecting, clear]);
+
+	// ─── Handlers ────────────────────────────────────────────────────────────────
+	function handlePress(id: string) {
+		if (isSelecting) {
+			selection.toggle(id);
+			return;
+		}
+		const item = library.items.find((candidate) => candidate.id === id);
+		if (!item) return;
+		// Each type opens in its own place; the switch makes TypeScript check every case.
+		switch (item.type) {
+			case "image":
+				library.select(id);
+				break;
+			case "video":
+				router.push({ pathname: "/video/[id]", params: { id } });
+				break;
+			case "audio":
+				router.push({ pathname: "/audio/[id]", params: { id } });
+				break;
+		}
+	}
+
+	function handleLongPress(id: string) {
+		selection.toggle(id);
+	}
+
+	function confirmDelete() {
+		const ids = [...selection.selectedIds];
+		const count = ids.length;
+		Alert.alert(`Delete ${count} ${count === 1 ? "memory" : "memories"}?`, "This cannot be undone.", [
+			{ text: "Cancel", style: "cancel" },
+			{
+				text: "Delete",
+				style: "destructive",
+				onPress: () => {
+					library.removeItems(ids);
+					selection.clear();
+				},
+			},
+		]);
+	}
+
+	const message = picker.message ?? library.storageError;
+	function dismissMessage() {
+		picker.clearMessage();
+		library.clearStorageError();
+	}
+
+	// ─── Render ──────────────────────────────────────────────────────────────────
 	return (
-		<View style={styles.container}>
-			{/* Once, behind everything (header included), never inside the list. */}
-			<AuroraBackground />
+		/* Memory chest screen */
+		<View style={[styles.container, { paddingTop: insets.top }]}>
+			{/* Brand header: icon, name and stripes */}
+			<AppHeader />
 
-			<View style={[styles.body, { paddingTop: headerHeight }]}>
-				{picker.message && (
-					<Pressable style={styles.messageWrapper} onPress={picker.clearMessage} accessibilityRole="alert">
-						<Surface padding="md" style={styles.message}>
+			{/* Selection bar (only while selecting) */}
+			{isSelecting && (
+				<SelectionBar count={selection.selectedIds.size} onCancel={clear} onDelete={confirmDelete} />
+			)}
+
+			{/* Chest body */}
+			<View style={styles.body}>
+				{/* Error message (tap to dismiss) */}
+				{message && (
+					<Pressable style={styles.messageWrapper} onPress={dismissMessage} accessibilityRole="alert">
+						<Surface padding="md" shadow="sm" color={theme.colors.background} style={styles.message}>
 							<AppText tone="danger" style={styles.messageText}>
-								{picker.message}
+								{message}
 							</AppText>
-							<AppText tone="danger" variant="subtitle">
+							<AppText tone="danger" variant="label">
 								✕
 							</AppText>
 						</Surface>
 					</Pressable>
 				)}
 
+				{/* Empty hint or month list */}
 				{months.length === 0 ? (
 					<EmptyGallery />
 				) : (
 					<ScrollView
 						contentContainerStyle={[styles.content, { paddingBottom: FAB_CLEARANCE + insets.bottom }]}
 					>
+						{/* Month sections */}
 						{months.map((month) => (
 							<MonthSection
 								key={month.key}
 								title={month.title}
-								images={month.images}
+								items={month.items}
 								width={contentWidth}
 								gap={GAP}
-								onSelect={gallery.select}
+								onPress={handlePress}
+								onLongPress={handleLongPress}
+								isSelected={selection.isSelected}
 							/>
 						))}
 					</ScrollView>
 				)}
 			</View>
 
-			<AddMediaFab
-				onPickLibrary={picker.pickFromLibrary}
-				onTakePhoto={picker.takePhoto}
-				bottomInset={insets.bottom}
-			/>
+			{/* Add button (hidden while selecting) */}
+			{!isSelecting && (
+				<AddMediaFab
+					onPickLibrary={picker.pickFromLibrary}
+					onOpenCamera={() => router.push("/camera")}
+					onAddLink={() => router.push("/add-link")}
+					onOpenRecorder={() => router.push("/record")}
+					bottomInset={insets.bottom}
+				/>
+			)}
 
-			<ImageDetailModal image={gallery.selectedImage} onClose={gallery.clearSelection} />
+			{/* Image editor (when an image is open) */}
+			{library.selectedImage && (
+				<ImageEditorScreen
+					key={library.selectedImage.id}
+					image={library.selectedImage}
+					onClose={library.clearSelection}
+					onSave={library.addItems}
+				/>
+			)}
 		</View>
 	);
 }
 
+// ─── Styles ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
+		backgroundColor: theme.colors.background,
 	},
 	body: {
 		flex: 1,
@@ -93,7 +184,6 @@ const styles = StyleSheet.create({
 		padding: PADDING,
 		gap: theme.spacing.xl,
 	},
-	// In the layout flow (not an overlay) so it never covers gallery cells.
 	messageWrapper: {
 		marginHorizontal: PADDING,
 		marginTop: PADDING,

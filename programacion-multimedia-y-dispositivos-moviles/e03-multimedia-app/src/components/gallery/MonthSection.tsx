@@ -1,40 +1,45 @@
-import AppText from "@/components/ui/AppText";
-import Surface from "@/components/ui/Surface";
+import Tag from "@/components/ui/Tag";
 import { theme } from "@/theme";
-import type { GalleryImage } from "@/types/media";
+import type { MediaItem } from "@/types/media";
 import { StyleSheet, View } from "react-native";
 import FibonacciBlock from "./FibonacciBlock";
 
+// ─── Types ───────────────────────────────────────────────────────────────────
 type Props = {
 	title: string;
-	images: GalleryImage[];
+	items: MediaItem[];
 	width: number;
 	gap: number;
-	onSelect: (id: string) => void;
+	onPress: (id: string) => void;
+	onLongPress: (id: string) => void;
+	isSelected: (id: string) => boolean;
 };
 
-export default function MonthSection({ title, images, width, gap, onSelect }: Props) {
+// ─── Component ───────────────────────────────────────────────────────────────
+export default function MonthSection({ title, items, width, gap, onPress, onLongPress, isSelected }: Props) {
 	return (
+		/* Month section */
 		<View style={styles.section}>
-			<Surface radius="full" padding="sm" style={styles.header}>
-				<AppText variant="subtitle" style={styles.title} accessibilityRole="header">
-					{title}
-				</AppText>
-			</Surface>
-			<FibonacciBlock images={images} width={width} gap={gap} onSelect={onSelect} />
+			{/* Month title as an uppercase tag */}
+			<View accessibilityRole="header">
+				<Tag label={title} />
+			</View>
+			{/* Memory mosaic */}
+			<FibonacciBlock
+				items={items}
+				width={width}
+				gap={gap}
+				onPress={onPress}
+				onLongPress={onLongPress}
+				isSelected={isSelected}
+			/>
 		</View>
 	);
 }
 
+// ─── Styles ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
 	section: {
 		gap: theme.spacing.md,
-	},
-	header: {
-		alignSelf: "flex-start",
-		paddingHorizontal: theme.spacing.lg,
-	},
-	title: {
-		textTransform: "capitalize",
 	},
 });

@@ -25,16 +25,31 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+pnpm-debug.log*          # added: you use pnpm
 
 # macOS
 .DS_Store
 *.pem
 
+# Windows                # added: you also work on Windows
+Thumbs.db
+desktop.ini
+
 # local env files
+.env                     # added: plain .env can hold secrets too
 .env*.local
 
 # typescript
 *.tsbuildinfo
+
+# test coverage          # added
+coverage/
+
+# local tool settings    # added
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
 
 example
 

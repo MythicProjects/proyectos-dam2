@@ -1,74 +1,43 @@
-import { theme } from "@/theme";
-import type { GalleryImage } from "@/types/media";
+import type { MediaItem } from "@/types/media";
 import { fibonacciLayout } from "@/utils/fibonacciLayout";
-import { memo, useMemo } from "react";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { useMemo } from "react";
+import { View } from "react-native";
+import MediaCell from "./MediaCell";
 
+// ─── Types ───────────────────────────────────────────────────────────────────
 type Props = {
-	images: GalleryImage[];
+	items: MediaItem[];
 	width: number;
 	gap: number;
-	onSelect: (id: string) => void;
+	onPress: (id: string) => void;
+	onLongPress: (id: string) => void;
+	isSelected: (id: string) => boolean;
 };
 
-type CellProps = {
-	image: GalleryImage;
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-	onSelect: (id: string) => void;
-};
-
-// Memoized so adding images to another month does not re-render this cell.
-const Cell = memo(function Cell({ image, x, y, width, height, onSelect }: CellProps) {
-	return (
-		<Pressable
-			style={[styles.cell, { left: x, top: y, width, height }]}
-			onPress={() => onSelect(image.id)}
-			accessibilityRole="imagebutton"
-			accessibilityLabel="Open image details"
-		>
-			<Image source={{ uri: image.uri }} style={styles.image} resizeMode="cover" />
-		</Pressable>
-	);
-});
-
-export default function FibonacciBlock({ images, width, gap, onSelect }: Props) {
-	// Layout depends only on how many images there are, not on which ones.
-	const layout = useMemo(() => fibonacciLayout(images.length, width, gap), [images.length, width, gap]);
+// ─── Component ───────────────────────────────────────────────────────────────
+export default function FibonacciBlock({ items, width, gap, onPress, onLongPress, isSelected }: Props) {
+	const layout = useMemo(() => fibonacciLayout(items.length, width, gap), [items.length, width, gap]);
 
 	return (
+		/* Mosaic block */
 		<View style={{ width, height: layout.height }}>
-			{images.map((image, index) => {
-				const item = layout.items[index];
+			{/* Positioned memory cells */}
+			{items.map((item, index) => {
+				const cell = layout.items[index];
 				return (
-					<Cell
-						key={image.id}
-						image={image}
-						x={item.x}
-						y={item.y}
-						width={item.width}
-						height={item.height}
-						onSelect={onSelect}
+					<MediaCell
+						key={item.id}
+						item={item}
+						x={cell.x}
+						y={cell.y}
+						width={cell.width}
+						height={cell.height}
+						selected={isSelected(item.id)}
+						onPress={onPress}
+						onLongPress={onLongPress}
 					/>
 				);
 			})}
 		</View>
 	);
 }
-
-const styles = StyleSheet.create({
-	// No border or shadow on purpose: a gallery can hold hundreds of cells.
-	// Shape comes from the radius; the surface tint shows while loading.
-	cell: {
-		position: "absolute",
-		borderRadius: theme.radius.sm,
-		overflow: "hidden",
-		backgroundColor: theme.colors.surface,
-	},
-	image: {
-		width: "100%",
-		height: "100%",
-	},
-});

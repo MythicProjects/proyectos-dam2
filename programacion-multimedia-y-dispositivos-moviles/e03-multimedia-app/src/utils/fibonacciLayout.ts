@@ -1,29 +1,13 @@
-/** Pixel rectangle of one cell, already shrunk by the gap. */
+// ─── Types ───────────────────────────────────────────────────────────────────
 export type LayoutItem = { x: number; y: number; width: number; height: number };
 export type FibonacciLayout = { items: LayoutItem[]; height: number };
 
 type Cell = readonly [x: number, y: number, size: number];
 type Template = { width: number; height: number; cells: readonly Cell[] };
 
+// ─── Constants ───────────────────────────────────────────────────────────────
 export const BLOCK_SIZE = 5;
 
-/**
- * One fixed template per number of images in a block (grid units). The full
- * block is a 5×8 golden rectangle tiled by squares 5, 3, 2, 1, 1 in a spiral:
- *
- *   ┌───────────┐
- *   │           │
- *   │     5     │
- *   │           │
- *   ├───────┬───┤
- *   │       │ 2 │
- *   │   3   ├─┬─┤
- *   │       │1│1│
- *   └───────┴─┴─┘
- *
- * Incomplete blocks use their own smaller rectangle so that, once scaled,
- * they also fill the full width with no holes.
- */
 export const TEMPLATES: Readonly<Record<number, Template>> = {
 	5: { width: 5, height: 8, cells: [[0, 0, 5], [0, 5, 3], [3, 5, 2], [3, 7, 1], [4, 7, 1]] },
 	4: { width: 5, height: 3, cells: [[0, 0, 3], [3, 0, 2], [3, 2, 1], [4, 2, 1]] },
@@ -32,11 +16,7 @@ export const TEMPLATES: Readonly<Record<number, Template>> = {
 	1: { width: 1, height: 1, cells: [[0, 0, 1]] },
 };
 
-/**
- * Returns the problems found in a template (empty array = valid).
- * Sum of size² must equal width × height; with every cell inside the
- * rectangle and no overlaps, that means the rectangle is tiled with no holes.
- */
+// ─── Template validation ─────────────────────────────────────────────────────
 export function validateTemplate(template: Template): string[] {
 	const errors: string[] = [];
 	const area = template.cells.reduce((sum, [, , size]) => sum + size * size, 0);
@@ -59,7 +39,7 @@ export function validateTemplate(template: Template): string[] {
 	return errors;
 }
 
-// Development-only check: fails fast if someone edits a template wrongly.
+// ─── Dev template check ──────────────────────────────────────────────────────
 declare const __DEV__: boolean | undefined;
 if (typeof __DEV__ !== "undefined" && __DEV__) {
 	for (const [count, template] of Object.entries(TEMPLATES)) {
@@ -70,13 +50,7 @@ if (typeof __DEV__ !== "undefined" && __DEV__) {
 	}
 }
 
-/**
- * Positions `count` cells in stacked blocks of up to 5, each scaled to `width`.
- * Cell edges are rounded (not sizes), so the end of a cell is exactly the
- * start of the next and no 1 px lines appear. The gap is applied by shrinking
- * each cell gap/2 on every side, never by adding it to positions.
- * Pure: same input → same output, no side effects.
- */
+// ─── Layout maths ────────────────────────────────────────────────────────────
 export function fibonacciLayout(count: number, width: number, gap: number): FibonacciLayout {
 	if (count <= 0 || width <= 0) {
 		return { items: [], height: 0 };
@@ -104,7 +78,6 @@ export function fibonacciLayout(count: number, width: number, gap: number): Fibo
 			});
 		}
 
-		// Rounded the same way as the cell edges, so blocks touch exactly.
 		blockTop += Math.round(template.height * unit);
 	}
 

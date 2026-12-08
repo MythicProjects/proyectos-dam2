@@ -1,77 +1,65 @@
-import { theme, type ElevationKey, type RadiusKey, type SpacingKey } from "@/theme";
-import { StyleSheet, View, type ViewProps } from "react-native";
+import { theme, type RadiusKey, type ShadowKey, type SpacingKey } from "@/theme";
+import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
+import HardShadow from "./HardShadow";
 
-export type SurfaceVariant = "default" | "strong" | "subtle" | "flat";
-
+// ─── Types ───────────────────────────────────────────────────────────────────
 type Props = ViewProps & {
-	/**
-	 * default: translucent with border · strong: denser (modal) with border ·
-	 * subtle: translucent, no border · flat: transparent, no border.
-	 */
-	variant?: SurfaceVariant;
 	radius?: RadiusKey;
 	padding?: SpacingKey;
-	/** Only floating elements should use "floating". */
-	elevation?: ElevationKey;
+	// Fill color. Defaults to the warm "surface" beige.
+	color?: string;
+	// Size of the optional hard shadow.
+	shadow?: ShadowKey;
+	// With a shadow, the outer layout (margins, flex, position) goes here,
+	// because `style` only styles the box itself.
+	containerStyle?: StyleProp<ViewStyle>;
+	// With a shadow, makes the box fill its wrapper. Only for a wrapper with a set
+	// size (e.g. flex: 1): otherwise Yoga would stretch the box to all the free space.
+	fill?: boolean;
 };
 
+// ─── Component ───────────────────────────────────────────────────────────────
 export default function Surface({
-	variant = "default",
 	radius = "md",
 	padding,
-	elevation = "none",
+	color = theme.colors.surface,
+	shadow,
+	containerStyle,
+	fill = false,
 	style,
 	...rest
 }: Props) {
-	return (
+	const box = (
+		/* Flat box with an ink border */
 		<View
 			{...rest}
 			style={[
-				variantStyles[variant],
-				radiusStyles[radius],
-				elevationStyles[elevation],
-				padding != null && paddingStyles[padding],
+				styles.box,
+				{ borderRadius: theme.radius[radius], backgroundColor: color },
+				padding != null && { padding: theme.spacing[padding] },
+				fill && styles.fill,
 				style,
 			]}
 		/>
 	);
+
+	if (shadow == null) return box;
+
+	return (
+		/* Same box with a hard shadow behind it */
+		<HardShadow offset={theme.shadows[shadow]} radius={theme.radius[radius]} style={containerStyle}>
+			{box}
+		</HardShadow>
+	);
 }
 
-const variantStyles = StyleSheet.create({
-	default: {
-		backgroundColor: theme.colors.surface,
-		borderWidth: 1,
-		borderColor: theme.colors.border,
+// ─── Styles ──────────────────────────────────────────────────────────────────
+const styles = StyleSheet.create({
+	box: {
+		borderWidth: theme.borders.regular,
+		borderColor: theme.colors.ink,
 	},
-	strong: {
-		backgroundColor: theme.colors.surfaceStrong,
-		borderWidth: 1,
-		borderColor: theme.colors.border,
+	fill: {
+		flexGrow: 1,
 	},
-	subtle: {
-		backgroundColor: theme.colors.surface,
-	},
-	flat: {
-		backgroundColor: "transparent",
-	},
-});
-
-const radiusStyles = StyleSheet.create({
-	sm: { borderRadius: theme.radius.sm },
-	md: { borderRadius: theme.radius.md },
-	lg: { borderRadius: theme.radius.lg },
-	full: { borderRadius: theme.radius.full },
-});
-
-const elevationStyles = StyleSheet.create({
-	floating: { boxShadow: theme.elevation.floating },
-	none: { boxShadow: theme.elevation.none },
-});
-
-const paddingStyles = StyleSheet.create({
-	xs: { padding: theme.spacing.xs },
-	sm: { padding: theme.spacing.sm },
-	md: { padding: theme.spacing.md },
-	lg: { padding: theme.spacing.lg },
-	xl: { padding: theme.spacing.xl },
 });

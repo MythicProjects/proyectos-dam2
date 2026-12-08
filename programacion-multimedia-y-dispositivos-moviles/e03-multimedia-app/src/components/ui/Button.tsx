@@ -1,52 +1,63 @@
-import { theme, type ElevationKey, type TypographyKey } from "@/theme";
+import { theme, type RadiusKey, type ShadowKey, type TypographyKey } from "@/theme";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import AppText from "./AppText";
+import HardShadow, { pressedShift } from "./HardShadow";
 
-/** Control heights (and diameters for circles). Exported for layout maths. */
+// ─── Sizes ───────────────────────────────────────────────────────────────────
 export const buttonSizes = {
 	sm: 36,
 	md: 48,
 	lg: 60,
 } as const;
 
-/** Icon size that fits each button size. */
 export const iconSizes = {
 	sm: 18,
 	md: 22,
 	lg: 28,
 } as const;
 
+// ─── Types ───────────────────────────────────────────────────────────────────
 export type ButtonSize = keyof typeof buttonSizes;
+export type ButtonVariant = "default" | "accent" | "secondary" | "danger";
 
 type BaseProps = Omit<PressableProps, "style" | "children" | "onPress" | "disabled" | "accessibilityLabel"> & {
 	icon?: ReactNode;
 	onPress: () => void;
 	disabled?: boolean;
-	/** default: translucent with border · accent: solid accent color. */
-	variant?: "default" | "accent";
+	variant?: ButtonVariant;
 	size?: ButtonSize;
-	shape?: "rounded" | "circle";
-	/** Only floating controls (the FAB) should use "floating". */
-	elevation?: ElevationKey;
-	/** Merged last, e.g. for margins or positioning. */
+	// "square": same width and height, for icon buttons.
+	shape?: "rounded" | "square";
+	// Optional overrides for special buttons (the + menu, the record button…).
+	color?: string;
+	radius?: RadiusKey;
+	shadow?: ShadowKey;
+	// 3 px border, for the + button.
+	thick?: boolean;
+	// Layout of the whole button (margins, flex, width…).
 	style?: StyleProp<ViewStyle>;
 };
 
-// Without a visible label the screen reader needs an explicit one.
 type Props = BaseProps &
 	({ label: string; accessibilityLabel?: string } | { label?: undefined; accessibilityLabel: string });
 
+// ─── Constants ───────────────────────────────────────────────────────────────
 const labelVariant: Record<ButtonSize, TypographyKey> = {
-	sm: "caption",
-	md: "body",
+	sm: "label",
+	md: "label",
 	lg: "subtitle",
 };
 
-/**
- * The pressed look comes from Pressable's style callback, so there is no extra
- * state or re-render: default gets a denser background, accent dims slightly.
- */
+// Fill of each variant. Text is always ink, except the danger variant.
+const FILLS: Record<ButtonVariant, string> = {
+	default: theme.colors.background,
+	accent: theme.colors.orange,
+	secondary: theme.colors.aqua,
+	danger: theme.colors.background,
+};
+
+// ─── Component ───────────────────────────────────────────────────────────────
 export default function Button({
 	label,
 	icon,
@@ -55,98 +66,80 @@ export default function Button({
 	variant = "default",
 	size = "md",
 	shape = "rounded",
-	elevation = "none",
+	color,
+	radius = "md",
+	shadow,
+	thick = false,
 	style,
 	accessibilityLabel,
 	accessibilityState,
 	...rest
 }: Props) {
-	const isAccent = variant === "accent";
+	// Small buttons get a smaller shadow.
+	const offset = theme.shadows[shadow ?? (size === "sm" ? "sm" : "md")];
+	const borderRadius = theme.radius[radius];
 
+	// ─── Render ──────────────────────────────────────────────────────────────────
 	return (
-		<Pressable
-			accessibilityRole="button"
-			{...rest}
-			onPress={onPress}
-			disabled={disabled}
-			accessibilityLabel={accessibilityLabel ?? label}
-			accessibilityState={{ ...accessibilityState, disabled }}
-			style={({ pressed }) => [
-				styles.base,
-				heightStyles[size],
-				shape === "circle" ? circleStyles[size] : roundedStyles[size],
-				isAccent ? styles.accent : styles.default,
-				pressed && (isAccent ? styles.accentPressed : styles.defaultPressed),
-				elevationStyles[elevation],
-				disabled && styles.disabled,
-				style,
-			]}
-		>
-			{icon}
-			{label != null && (
-				<AppText
-					variant={labelVariant[size]}
-					style={[styles.label, isAccent && styles.accentLabel]}
-					numberOfLines={1}
-				>
-					{label}
-				</AppText>
-			)}
-		</Pressable>
+		/* Hard shadow (hidden when disabled) */
+		<HardShadow offset={offset} radius={borderRadius} hidden={disabled} style={style}>
+			{/* Button face: sinks onto the shadow while pressed */}
+			<Pressable
+				accessibilityRole="button"
+				{...rest}
+				onPress={onPress}
+				disabled={disabled}
+				accessibilityLabel={accessibilityLabel ?? label}
+				accessibilityState={{ ...accessibilityState, disabled }}
+				style={({ pressed }) => [
+					styles.face,
+					{ minHeight: buttonSizes[size], borderRadius, backgroundColor: color ?? FILLS[variant] },
+					shape === "square" ? { minWidth: buttonSizes[size] } : paddingStyles[size],
+					thick && styles.thick,
+					pressed && pressedShift(offset),
+					disabled && styles.disabled,
+				]}
+			>
+				{/* Optional icon */}
+				{icon}
+				{/* Optional label */}
+				{label != null && (
+					<AppText
+						variant={labelVariant[size]}
+						tone={variant === "danger" ? "danger" : "primary"}
+						numberOfLines={1}
+					>
+						{label}
+					</AppText>
+				)}
+			</Pressable>
+		</HardShadow>
 	);
 }
 
+// ─── Styles ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-	base: {
+	face: {
+		// No flexGrow here: without a fixed size, Yoga would stretch the face to all the
+		// free space (a tall + button). The width still follows the wrapper (flex: 1,
+		// a fixed width…) because a column stretches its children sideways by default.
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "center",
 		gap: theme.spacing.xs,
+		borderWidth: theme.borders.regular,
+		borderColor: theme.colors.ink,
 	},
-	default: {
-		backgroundColor: theme.colors.surface,
-		borderWidth: 1,
-		borderColor: theme.colors.border,
-	},
-	defaultPressed: {
-		backgroundColor: theme.colors.surfaceStrong,
-	},
-	accent: {
-		backgroundColor: theme.colors.accent,
-	},
-	accentPressed: {
-		opacity: 0.85,
+	thick: {
+		borderWidth: theme.borders.thick,
 	},
 	disabled: {
 		opacity: 0.5,
 	},
-	label: {
-		fontWeight: "600",
-	},
-	accentLabel: {
-		color: theme.colors.accentText,
-	},
 });
 
-const elevationStyles = StyleSheet.create({
-	floating: { boxShadow: theme.elevation.floating },
-	none: { boxShadow: theme.elevation.none },
-});
-
-const heightStyles = StyleSheet.create({
-	sm: { height: buttonSizes.sm },
-	md: { height: buttonSizes.md },
-	lg: { height: buttonSizes.lg },
-});
-
-const roundedStyles = StyleSheet.create({
-	sm: { paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.md },
-	md: { paddingHorizontal: theme.spacing.lg, borderRadius: theme.radius.md },
-	lg: { paddingHorizontal: theme.spacing.xl, borderRadius: theme.radius.lg },
-});
-
-const circleStyles = StyleSheet.create({
-	sm: { width: buttonSizes.sm, borderRadius: theme.radius.full },
-	md: { width: buttonSizes.md, borderRadius: theme.radius.full },
-	lg: { width: buttonSizes.lg, borderRadius: theme.radius.full },
+const paddingStyles = StyleSheet.create({
+	sm: { paddingHorizontal: theme.spacing.md },
+	md: { paddingHorizontal: theme.spacing.lg },
+	lg: { paddingHorizontal: theme.spacing.xl },
 });

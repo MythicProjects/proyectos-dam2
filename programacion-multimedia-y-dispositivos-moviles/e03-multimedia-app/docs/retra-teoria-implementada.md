@@ -1,6 +1,6 @@
 # Teoría vs implementación · Retra
 
-Este documento compara el código de ejemplo de la teoría de la UT3 · RA3 (las demos de `docs/UT3_RA3_Multimedia_ReactNative_Expo.pptx`) con el código final de Retra (React Native + Expo SDK 58, TypeScript). En cada tema se ve primero el ejemplo de la teoría, tal cual aparece en la diapositiva, y después el fragmento equivalente de mi app, recortado con `// …` donde hay código que no aporta a la comparación. Debajo, una tabla resume las diferencias y su motivo. Los puntos marcados con ⚠️ no están implementados o lo están solo en parte.
+Este documento compara el código de ejemplo de la teoría de la UT3 · RA3 (las demos de la presentación de clase «UT3 · RA3 Multimedia con React Native y Expo») con el código final de Retra (React Native + Expo SDK 58, TypeScript). En cada tema se ve primero el ejemplo de la teoría, tal cual aparece en la diapositiva, y después el fragmento equivalente de mi app, recortado con `// …` donde hay código que no aporta a la comparación. Debajo, una tabla resume las diferencias y su motivo. Los puntos marcados con ⚠️ no están implementados o lo están solo en parte.
 
 > Diferencia general: la teoría usa JavaScript (`create-expo-app --template blank`). Mi app usa TypeScript, Expo Router (`src/app/`) y separa el código en `screens/`, `hooks/`, `services/` y `utils/`. Por eso las funciones de la teoría están repartidas en varios archivos en mi versión.
 
@@ -473,7 +473,7 @@ for (const width of widths) {
 - Salto los anchos mayores que la imagen, para no ampliar.
 - Aplico antes las ediciones hechas (`transform?.(context)`), así el laboratorio trabaja sobre la imagen editada.
 - Cada resultado se añade a la tabla en cuanto termina, sin esperar a los nueve.
-- ⚠️ El README tiene la tabla de resultados y las dos conclusiones que pide el microejercicio, pero aún sin rellenar.
+- El README tiene la tabla de resultados (foto de 3472 × 4640 px) y las dos conclusiones que pide el microejercicio.
 
 | Aspecto | La teoría dice | Mi implementación | Diferencia y por qué |
 |---|---|---|---|
@@ -483,7 +483,7 @@ for (const width of widths) {
 | Recorte | Cuadrado centrado. | `getCropRect()` con 6 proporciones y límites. | Mejora. |
 | Rotar / voltear | Ampliación del microejercicio. | `rotate(90)`, `flip("horizontal" / "vertical")`. | Igual. |
 | Edición | Un proceso por botón. | Lista de operaciones con deshacer y revertir. | Mejora: edición no destructiva. |
-| Laboratorio | 3 anchos × 3 codificaciones. | `runFormatLab()` + `FormatLabPanel`. | Igual. ⚠️ La tabla y las conclusiones del README están sin rellenar. |
+| Laboratorio | 3 anchos × 3 codificaciones. | `runFormatLab()` + `FormatLabPanel`. | Igual. Tabla y conclusiones en el README. |
 
 **Conclusión.** La cadena de `expo-image-manipulator` es la misma que en la teoría. Lo que cambia es la organización: una única función `renderAndSave()` y una lista de operaciones que permite deshacer.
 
@@ -985,9 +985,44 @@ const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0]
 <RecordingPulse active={isRecording} />   // en RecorderScreen
 ```
 
+**Mi versión final: vista previa del editor** · `src/components/editor/EditorPreview.tsx`
+
+```tsx
+export const PREVIEW_FADE_MS = 300;
+
+const progress = useRef(new Animated.Value(1)).current;
+const initialUri = useRef(preview.uri);
+const hasChanged = useRef(false);
+
+useEffect(() => {
+	// …the untouched original is not animated on opening
+	if (!hasChanged.current && preview.uri === initialUri.current) return;
+	hasChanged.current = true;
+	progress.setValue(0);
+	const fadeIn = Animated.timing(progress, {
+		toValue: 1,
+		duration: PREVIEW_FADE_MS,
+		easing: Easing.out(Easing.cubic),
+		useNativeDriver: true,
+	});
+	fadeIn.start(({ finished }) => {
+		console.log(`Preview fade ${finished ? "finished" : "interrupted"}`);
+	});
+	return () => fadeIn.stop();
+}, [preview.uri, progress]);
+
+const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
+const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] });
+
+<Animated.View style={[styles.image, { opacity, transform: [{ scale }] }]}>
+	<Image source={{ uri: preview.uri }} style={styles.image} resizeMode="contain" />
+</Animated.View>
+```
+
 <p align="center">
   <img src="img/menu-fab.gif" alt="Menú + abriéndose y cerrándose" width="220">
   <img src="img/grabadora-latido.gif" alt="Latido mientras se graba" width="220">
+  <img src="img/editor-fade.gif" alt="Fade y escala de la vista previa del editor" width="220">
 </p>
 
 **Qué cambia**
@@ -995,22 +1030,23 @@ const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0]
 - Un único valor `progress` mueve cuatro propiedades: giro del +, opacidad, escala y posición de cada acción.
 - Antes de empezar una animación, paro la anterior (`animation.current?.stop()`). Si se pulsa a mitad, no se pisan.
 - El latido depende de `active`: el efecto se limpia cuando para la grabación, no solo al desmontar. También vuelve a `setValue(0)` para que el halo no se quede a medias.
-- Las dos animaciones escriben en consola cuando terminan, como pide el microejercicio 5.
-- ⚠️ No existe el **fade + escala de 300 ms de la imagen procesada**. `EditorPreview` muestra un `Image` sin animación; la única transición del editor es `animationType="slide"` del `Modal`.
+- La vista previa del editor hace el **fade + escala de 300 ms** del microejercicio 5 cada vez que cambia su `uri`. Como la teoría, usa `setValue(0)` y `Easing.out(Easing.cubic)`, pero se lanza desde un `useEffect` que depende de `preview.uri`, no desde un botón. Si llega otra vista previa antes de acabar, la limpieza del efecto para la animación anterior.
+- Al abrir el editor, el original sin cambios no se anima: el `Modal` ya entra con `animationType="slide"`. Volver al original con Revertir sí se anima.
+- Las tres animaciones escriben en consola cuando terminan, como pide el microejercicio 5.
 - ⚠️ No está la ampliación con `Animated.parallel` o `stagger` para la lista de notas.
 
 | Aspecto | La teoría dice | Mi implementación | Diferencia y por qué |
 |---|---|---|---|
-| `Animated.Value` en `useRef` | Sí. | En `AddMediaFab` y `RecordingPulse`. | Igual. |
-| `timing` + `easing` | 800 ms, `Easing.out(Easing.cubic)`. | 250 ms con `Easing.back` / `Easing.cubic`; 600 ms con `Easing.quad`. | Igual, con duraciones adaptadas a cada uso. |
+| `Animated.Value` en `useRef` | Sí. | En `AddMediaFab`, `RecordingPulse` y `EditorPreview`. | Igual. |
+| `timing` + `easing` | 800 ms, `Easing.out(Easing.cubic)`. | 250 ms con `Easing.back` / `Easing.cubic`; 600 ms con `Easing.quad`; 300 ms con `Easing.out(Easing.cubic)`. | Igual, con duraciones adaptadas a cada uso. |
 | `useNativeDriver` | `true`. | `true` en todas. | Igual. |
 | `interpolate` | Un valor, varias propiedades. | Cuatro propiedades desde `progress`. | Igual. |
 | `start(({ finished }))` | Avisa al terminar. | `console.log` con "finished" / "interrupted". | Igual. |
 | `loop` + `stop()` | Limpieza en el `useEffect`. | `pulse.stop()` y `setValue(0)`. | Igual. |
 | Punto rojo | Late mientras se graba. | `RecordingPulse`. | Igual. |
-| Fade + escala 300 ms | Imagen procesada. | No existe. | ⚠️ No implementado. |
+| Fade + escala 300 ms | Imagen procesada. | `EditorPreview.tsx`: `useEffect` sobre `preview.uri` con `PREVIEW_FADE_MS`; opacidad 0 → 1 y escala 0,96 → 1. | Igual. Salta la primera vista del original, porque el `Modal` ya entra animado. |
 
-**Conclusión.** Las dos animaciones que hay siguen la demo de la teoría, con interpolación y limpieza. Falta la de la imagen procesada. `react-native-reanimated` está instalado, pero no se usa en `src/`.
+**Conclusión.** Las tres animaciones siguen la demo de la teoría, con interpolación y limpieza, incluida la de la imagen procesada del microejercicio 5. Solo falta la ampliación con `parallel` o `stagger`. `react-native-reanimated` está instalado, pero no se usa en `src/`.
 
 ---
 
@@ -1098,4 +1134,5 @@ const canPlay = status.isLoaded && !fileMissing;
 5. **Grabar manteniendo pulsado, con mínimo de 1 s y forma de onda**: experiencia de nota de voz; `isMeteringEnabled` da el nivel para la onda.
 6. **Permisos explicados en pantalla con "Abrir Ajustes"** en lugar de `Alert`: la app no se bloquea y el usuario sabe qué hacer.
 7. **Sin control de códec ni WebM, y vídeos de iOS en `.mov`** ⚠️: limitación de la plataforma y simplificación.
-8. **Sin fade + escala de la imagen procesada** ⚠️: microejercicio 5 pendiente. En el README faltan los resultados del Format lab y las pruebas en iPhone.
+8. **Fade + escala de la vista previa desde un `useEffect`**: se anima cada imagen procesada nueva, sin botón, y se salta la apertura del editor porque el `Modal` ya entra animado.
+9. **Pruebas en iPhone pendientes** ⚠️: la tabla de pruebas del README solo está completa en Android.

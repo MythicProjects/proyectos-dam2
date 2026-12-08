@@ -95,18 +95,18 @@ cd android && ./gradlew assembleRelease && cd ..
   <img src="docs/img/05-editor.jpg" alt="Editor con la foto rotada y recortada" width="240">
 </p>
 
-**Resultados del Format lab** (foto de cámara de [completar: resolución]):
+**Resultados del Format lab** (foto de cámara de 3472 × 4640 px, sin recortar; captura de arriba):
 
-| Ancho   | JPEG 0.8 | JPEG 0.4 | WebP 0.6 |
-| ------- | -------- | -------- | -------- |
-| 1600 px | [KB]     | [KB]     | [KB]     |
-| 800 px  | [KB]     | [KB]     | [KB]     |
-| 400 px  | [KB]     | [KB]     | [KB]     |
+| Ancho                | JPEG 0.8 | JPEG 0.4 | WebP 0.6 |
+| -------------------- | -------- | -------- | -------- |
+| 1600 px (1600 × 2138) | 404 KB   | 146 KB   | 181 KB   |
+| 800 px (800 × 1069)   | 114 KB   | 48 KB    | 51 KB    |
+| 400 px (400 × 534)    | 32 KB    | 13 KB    | 17 KB    |
 
 **Conclusiones**
 
-1. [completar: qué reduce más el tamaño, la resolución o la calidad]
-2. [completar: qué formato conviene para fotos y cuál para imágenes de colores planos, como el *pixel art*, donde PNG puede pesar menos que JPEG]
+1. **La resolución reduce más que la calidad.** Con JPEG 0.8, pasar de 1600 a 400 px baja de 404 KB a 32 KB: unas 12,6 veces menos. Cada vez que el ancho se reduce a la mitad, el peso cae entre 3,5 y 3,6 veces, cerca del ×4 esperado, porque el número de píxeles crece con el cuadrado del ancho. En cambio, bajar la calidad de 0.8 a 0.4 a 1600 px solo pasa de 404 KB a 146 KB (unas 2,8 veces menos). Por eso lo primero es redimensionar al tamaño en que se va a mostrar la imagen y después ajustar la calidad.
+2. **El formato depende del contenido.** Para fotos conviene un formato con pérdida. WebP 0.6 pesa bastante menos que JPEG 0.8 (181 frente a 404 KB a 1600 px, un 55 % menos) y solo algo más que JPEG 0.4 (+24 % a 1600 px, +6 % a 800 px), con una calidad nominal mayor: da más calidad por byte. JPEG queda como opción por compatibilidad. Para imágenes de colores planos, como el *pixel art*, conviene PNG: es sin pérdida, comprime muy bien las zonas de un solo color y no mete artefactos en los bordes nítidos, mientras que JPEG emborrona esos bordes y puede llegar a pesar más.
 
 ### F3 · Audio
 
@@ -168,12 +168,14 @@ cd android && ./gradlew assembleRelease && cd ..
 
 1. **Menú del botón +** (`AddMediaFab`): `Animated.timing` de 250 ms con `Easing` distinto al abrir y al cerrar. Un único valor anima, mediante `interpolate`, el giro del + a ✕, la opacidad, la escala, la posición de cada acción y la capa oscura. Antes de empezar una animación se para la anterior, y también al desmontar.
 2. **Latido al grabar** (`RecordingPulse`): `Animated.loop` con `sequence` que anima la escala y la opacidad del halo. Se detiene con `stop()` y `setValue(0)` cuando acaba la grabación o se sale de la pantalla.
+3. **Vista previa del editor** (`EditorPreview`): cada vez que cambia la vista previa (una `uri` nueva), la imagen aparece con un fade y una escala de 0,96 a 1 en 300 ms (`Animated.timing` con `Easing.out(Easing.cubic)` y `useNativeDriver`). Un único valor anima, mediante `interpolate`, la opacidad y la escala. Si llega otra vista previa antes de acabar, se para la animación anterior con `stop()`. Al abrir el editor, el original sin cambios no se anima, porque el `Modal` ya entra deslizándose.
 
-Las dos animaciones escriben en la consola cuando terminan. Para hacer cambios en directo, las duraciones están en constantes: `DURATION_MS` y `PULSE_DURATION_MS`.
+Las tres animaciones escriben en la consola cuando terminan. Para hacer cambios en directo, las duraciones están en constantes: `DURATION_MS`, `PULSE_DURATION_MS` y `PREVIEW_FADE_MS`.
 
 <p align="center">
   <img src="docs/img/menu-fab.gif" alt="Menú + abriéndose y cerrándose" width="240">
   <img src="docs/img/grabadora-latido.gif" alt="Latido mientras se graba" width="240">
+  <img src="docs/img/editor-fade.gif" alt="Fade y escala de la vista previa del editor" width="240">
 </p>
 
 ### F6 · Calidad
@@ -188,7 +190,6 @@ Las dos animaciones escriben en la consola cuando terminan. Para hacer cambios e
 
 #### Pruebas
 
-las
 | Caso | Esperado | Emulador | Redmi | iPhone |
 | -------------------------------------- | ------------------------------------------------------- | -------- | ----- | --------- |
 | Elegir 3 fotos/vídeos de la biblioteca | Aparecen en el mes actual | ✅ | ✅ | Pendiente |
@@ -229,7 +230,6 @@ las
 - **Redimensionar interpola:** el _pixel art_ se difumina.
 - **Vídeos HLS sin miniatura** en el baúl.
 - **Contador de veces visto** solo cuenta durante la sesión.
-- **Animación pendiente:** no está el fade y la escala de la imagen procesada del Microejercicio 5.
 - **Sin pruebas automáticas.**
 
 #### Fuentes y licencias

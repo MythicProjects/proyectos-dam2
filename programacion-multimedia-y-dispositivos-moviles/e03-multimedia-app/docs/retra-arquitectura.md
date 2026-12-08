@@ -1,6 +1,6 @@
 # Arquitectura · Retra
 
-Diagramas de la arquitectura de Retra (React Native 0.88.1 + Expo SDK 58, TypeScript, `expo-router`). Todos están en Mermaid y se ven en GitHub y en VS Code. Los nombres de los nodos son los del código. El detalle de cada función está en `docs/MEMORIA_TECNICA.md`.
+Diagramas de la arquitectura de Retra (React Native 0.88.1 + Expo SDK 58, TypeScript, `expo-router`). Todos están en Mermaid y se ven en GitHub y en VS Code. Los nombres de los nodos son los del código. El detalle de cada función está en [`retra-memoria-tecnica.md`](retra-memoria-tecnica.md).
 
 Términos: **baúl** es la colección de la app; **recuerdo** es cada foto, vídeo o nota de voz del baúl; **biblioteca** es la galería de fotos del dispositivo.
 
